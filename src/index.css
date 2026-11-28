@@ -1,0 +1,4318 @@
+/* 万古恒卷 · 宣纸文物展陈视觉基底
+   令牌分两层：--site-* 为 Qoder Sites 设计工作台契约（外观/圆角/间距/字号/动效），
+   纸、墨、线、朱砂等语义令牌全部派生自它，Nudge 改一次即可全站生效。
+   2026-11-10 视觉重构：宣纸底 #F4F1EA、深褐字 #33302B、细线 #A89F91、全盘宋体；
+   圆盘默认露出 3/5 且悬停只平移不缩放；中列文字去虚化。 */
+:root {
+  color-scheme: light;
+
+  /* —— 站点契约（设计工作台会改写这些值）—— */
+  --site-bg: #f4f1ea;
+  --site-fg: #33302b;
+  --site-accent: #b33a2f;
+  --site-on-accent: #f5f2ea;
+  --site-surface: #f7f4ed;
+  --site-muted: #6e675c;
+  --site-border: #a89f91;
+  --site-font: "SiyinSong", "STSong", "华文宋体", "Songti SC", SimSun, serif;
+  --site-radius: 2px;
+  --site-space: 1;
+  --site-type: 1;
+  --site-motion: 1;
+
+  /* —— 语义令牌 —— */
+  --paper: var(--site-bg);
+  --paper-raised: var(--site-surface);
+  --paper-deep: #e7e2d6;
+  --ink: var(--site-fg);
+  --ink-muted: var(--site-muted);
+  --ink-faint: #8c8578;
+  --hairline: var(--site-border);
+  --rule: #a89f91;
+  --cinnabar: var(--site-accent);
+  --on-cinnabar: var(--site-on-accent);
+  --cinnabar-wash: rgba(179, 58, 47, 0.08);
+  --spot: #8c7a46;
+  /* 暗金点缀：画卷的分段线／取景戳与展馆的「返」字印共用这一支金，
+     bright 只在 hover 出现，faint 是它 0.34 的透明度形态，不再另调新色 */
+  --gold: #c5a059;
+  --gold-bright: #d8b871;
+  --gold-faint: rgba(197, 160, 89, 0.34);
+  /* 朝代主题色：展馆页把 ERA_DATA[era].themeColor 注在最外层（.wg-app）的内联 style 上，
+     圆盘高亮边框、选中细环、朝代题签与「返」字印只读这一个变量。
+     兜底取暗金：主题色尚未注入时（首帧、脱离展馆页复用的组件）仍有一色可读，不会退成纯黑或透明。 */
+  --theme-color: var(--spot);
+  /* 慢速曲线：画卷与印的过渡一律 ease-in-out，0.5~0.8s（--ease 是收尾渐慢的墨线，不给这两处用） */
+  --ease-ink: cubic-bezier(0.4, 0, 0.2, 1);
+  /* 圆盘标签底：宣纸白，取最浅一档暖白而非纯白 */
+  --label-bg: #fcfaf4;
+  /* 开场绢黄：比展陈宣纸深一档，用于首页帘幕底色 */
+  --silk: #e3d1b8;
+  --font-serif: var(--site-font);
+
+  --measure: 1360px;
+  --app-pad: clamp(24px, 4vw, 64px);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur: calc(240ms * var(--site-motion, 1));
+}
+
+/* 基底：宣纸米色 + 极淡帘纹与暖调明暗，全程不叠纯白 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--paper);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--paper);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(168, 159, 145, 0.055) 0 1px, rgba(168, 159, 145, 0) 1px 5px),
+    radial-gradient(1200px 760px at 84% -10%, rgba(168, 159, 145, 0.18), rgba(168, 159, 145, 0) 70%),
+    radial-gradient(1100px 860px at 10% 108%, rgba(110, 103, 92, 0.12), rgba(110, 103, 92, 0) 70%);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.8;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--cinnabar-wash);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 1px solid var(--cinnabar);
+  outline-offset: 3px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--hairline);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 排版：主标题字距 2px 并放大字号，正文行高 1.8 */
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 0.7em;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 2px;
+  color: var(--ink);
+}
+
+h1 {
+  font-size: calc(34px * var(--site-type));
+}
+
+h2 {
+  font-size: calc(30px * var(--site-type));
+}
+
+h3,
+h4 {
+  font-size: calc(20px * var(--site-type));
+}
+
+p {
+  margin: 0 0 1em;
+  line-height: 1.8;
+  letter-spacing: 0.04em;
+}
+
+strong {
+  font-weight: 500;
+}
+
+a {
+  color: var(--cinnabar);
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--site-radius);
+  padding: 6px 14px;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+button:hover:not(:disabled) {
+  color: var(--cinnabar);
+  border-color: var(--cinnabar);
+}
+
+button:disabled {
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+/* 布局：全屏三列外壳——左圆 / 中字 / 右画。三列比例固定，任何悬停都不改宽高 */
+.wg-app {
+  position: relative;
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--app-pad);
+  /* 公转臂是旋转的正方形盒子，其外接尺寸（≈1082px）会撑高文档出现滚动条。
+     本元素无 border，clip 即按 padding box（= 整屏 0..100vw/0..100vh）裁切，
+     圆盘与标签均在屏内，故只裁掉看不见的臂框、不裁任何可见内容 */
+  overflow: clip;
+}
+
+/* 朝代底纹：整幅不裁（contain），纸白已与 --paper 同色，四周留白不可见。
+   前三层是 body 上那套帘纹/暗角，搬来保持纸面质感一致；底纹是最后一层。 */
+.wg-app {
+  --era-bg: none;
+  background-color: var(--paper);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(168, 159, 145, 0.055) 0 1px, rgba(168, 159, 145, 0) 1px 5px),
+    radial-gradient(1200px 760px at 84% -10%, rgba(168, 159, 145, 0.18), rgba(168, 159, 145, 0) 70%),
+    radial-gradient(1100px 860px at 10% 108%, rgba(110, 103, 92, 0.12), rgba(110, 103, 92, 0) 70%),
+    var(--era-bg);
+  background-size: auto, auto, auto, contain;
+  background-position: 0 0, 0 0, 0 0, center;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: fixed, fixed, fixed, scroll;
+}
+.wg-app[data-era='xia'],
+.wg-app[data-era='shang'],
+.wg-app[data-era='zhou'] { --era-bg: url('/assets/dynasty/bg-xia-shang-zhou.webp'); }
+.wg-app[data-era='qin'],
+.wg-app[data-era='han'] { --era-bg: url('/assets/dynasty/bg-qin-han.webp'); }
+.wg-app[data-era='sui'],
+.wg-app[data-era='tang'] { --era-bg: url('/assets/dynasty/bg-sui-tang.webp'); }
+.wg-app[data-era='song'],
+.wg-app[data-era='yuan'] { --era-bg: url('/assets/dynasty/bg-song-yuan.webp'); }
+.wg-app[data-era='ming'],
+.wg-app[data-era='qing'] { --era-bg: url('/assets/dynasty/bg-ming-qing.webp'); }
+
+/* 圆盘画心：每朝一张卡面印象图（与大卡同一份素材 public/assets/cards/<eraId>.webp）。
+   这里只存路径；几何与裁切全部由 .alb-core 的 background-size / background-position 统一决定，
+   新增朝代只需补一行。 */
+.wg-app[data-era='xia'] { --era-core-art: url('/assets/cards/xia.webp'); }
+.wg-app[data-era='shang'] { --era-core-art: url('/assets/cards/shang.webp'); }
+.wg-app[data-era='zhou'] { --era-core-art: url('/assets/cards/zhou.webp'); }
+.wg-app[data-era='qin'] { --era-core-art: url('/assets/cards/qin.webp'); }
+.wg-app[data-era='han'] { --era-core-art: url('/assets/cards/han.webp'); }
+.wg-app[data-era='sui'] { --era-core-art: url('/assets/cards/sui.webp'); }
+.wg-app[data-era='tang'] { --era-core-art: url('/assets/cards/tang.webp'); }
+.wg-app[data-era='song'] { --era-core-art: url('/assets/cards/song.webp'); }
+.wg-app[data-era='yuan'] { --era-core-art: url('/assets/cards/yuan.webp'); }
+.wg-app[data-era='ming'] { --era-core-art: url('/assets/cards/ming.webp'); }
+.wg-app[data-era='qing'] { --era-core-art: url('/assets/cards/qing.webp'); }
+
+.wg-layout {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 3vw, 48px);
+}
+
+/* 左列：列宽收窄（中列随之左移），z-index 50 使圆盘叠在中列文字之上 */
+.wg-left {
+  position: relative;
+  z-index: 50;
+  flex: 2 1 0;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* 左列圆盘：85vh 正圆，自屏幕左缘向左藏起 3/5（translateX(-60%)），默认只露五分之二。
+   盘体本身透明、无边框、无阴影——可见线条全部来自内部三层同心结构。
+   移入左列仅自左向右平移至 -46%，无缩放、无宽高变化。 */
+.wg-orb {
+  --orb-size: 85vh;
+  position: relative;
+  flex: none;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  margin-left: calc(-1 * var(--app-pad));
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  transform: translateX(-60%);
+  transition: transform calc(600ms * var(--site-motion, 1)) var(--ease);
+}
+
+/* —— 圆盘三层（由外向内，全部绝对定位居中；滚轮只挪标签，三层始终静止）—— */
+
+/* 第一层 · 轨道层：100%，透明底，边缘 1px 细线圆——这一圈就是「圆盘高亮边框」，
+   颜色随朝代主题色走（var(--theme-color) 由展馆页最外层注入），细线不加粗、不起阴影 */
+.alb-orbit {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 1px solid var(--theme-color);
+  border-radius: 50%;
+  transition: border-color calc(700ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+/* 标签公转臂：与轨道层同心同尺寸，只有臂自身 rotate(θ) 带动标签沿细线上下滑动。
+   轨道层与纹样、中心层都不转，故背景圆盘固定不动。
+   臂自身是 inset:0 的整块方框，多臂旋转后互相重叠，会挡住兄弟臂末端的标签，
+   故臂本身不接事件，只在标签上恢复 */
+.alb-spoke {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition:
+    transform calc(480ms * var(--site-motion, 1)) var(--ease),
+    opacity calc(420ms * var(--site-motion, 1)) ease;
+}
+
+/* 越出右半圆的标签：淡出且不可点，避免把当前文物推出可见区 */
+.alb-spoke.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* opacity:0 不拦截事件，需显式摘掉淡出标签的可点性 */
+.alb-spoke.is-hidden .alb-dot {
+  pointer-events: none;
+}
+
+/* 文物标签：白底、1px 极细 #A89F91 边框、宋体两字。
+   挂在臂的正上端（top:0 / left:50% = 轨道半径 50% 处），随臂做卫星式公转；
+   自身 rotate(-臂角) 抵消公转，文字恒正立。不做任何缩放 */
+.alb-dot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 1px;
+  color: var(--ink-muted);
+  background: var(--label-bg);
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  box-shadow: none;
+  pointer-events: auto;
+  transition:
+    transform calc(480ms * var(--site-motion, 1)) var(--ease),
+    color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.alb-dot.is-hovered:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--ink-muted);
+}
+
+/* 选中态只加一层主题色内细线与深褐字，不发光、不放大；内圈仍留宣纸白做气口 */
+.alb-dot.is-active {
+  color: var(--ink);
+  border-color: var(--theme-color);
+  box-shadow: inset 0 0 0 3px var(--label-bg), inset 0 0 0 4px var(--theme-color);
+}
+
+/* 第二层 · 纹样层：80% 居中圆环，墨色细环（与轨道层同为 1px，不抢画心）；
+   未来纹样背景图置于此处（background-image 或补一个 .alb-pattern-img） */
+.alb-pattern {
+  position: absolute;
+  inset: 10%;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+}
+
+/* 第三层 · 中心图片层：35% 居中。画心＝当前朝代的卡面印象图（--era-core-art）：
+   原图 900×1200（3:4、透明底、单色 duotone）按「宽度 100%、底边对齐」铺进这个正方形中心圈，
+   于是圆里可见的正好是原图底部 75%，与大卡 `.ps-art` 的画框是同一块构图。
+   圆内留白取素材自带值（各朝 14%–49%），不做 4:6 二次裁切：
+   素材是满幅构图，圆径一旦大于图宽（>900px），原图画布边就会在圆内显出一道竖直断口。
+   filter 只做一件事：把画心饱和度降到 0.7，比大卡淡一档、不与中列朱砂题签抢。 */
+.alb-core {
+  position: absolute;
+  inset: 32.5%;
+  background-color: var(--paper-raised);
+  background-image: var(--era-core-art, none);
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 100% auto;
+  filter: saturate(0.7);
+  border: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+/* 中心占位图（云雷纹）自第四十轮退役：画心改由 .alb-core 的卡面背景承担。
+   组件里的 <img className="alb-img"> 与 orb-placeholder.svg 均保留（离线兜底与回滚用），
+   这里只把这一层隐藏；回滚＝删掉这条规则并恢复 git 里的原规则。 */
+.alb-img {
+  display: none;
+}
+
+/* 移入左列：圆盘自左向右平移（唯一保留的位移动画），标签常驻可点 */
+.wg-left:hover .wg-orb {
+  transform: translateX(-46%);
+}
+
+/* 中列：导语 + 知识卡。无 blur、无 opacity 退化，文字始终 100% 清晰。
+   z-index 10 位于圆盘（50）之下；左列已收窄 + 本列去掉左内边距，整体不再那么靠右 */
+.wg-mid {
+  position: relative;
+  z-index: 10;
+  flex: 4.5 1 0;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: left;
+  padding: 0 clamp(8px, 1.5vw, 24px) 0 0;
+  overflow-y: auto;
+}
+
+.wg-mid > * + * {
+  margin-top: clamp(16px, 3vh, 30px);
+}
+
+/* 朝代题签（长卷带进来的具体朝代：FLAT_ERAS 的 name ＋ timeline）：压在知识卡大标题之上的一行 */
+.wg-era {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  color: var(--ink-faint);
+}
+
+/* 朝代名＝本页的高亮标题，颜色取自当前朝代主题色；年代一行保持弱墨，避免两处同时抢权重 */
+.wg-era-name {
+  font-size: 15px;
+  letter-spacing: 8px;
+  text-indent: 8px;
+  color: var(--theme-color);
+  transition: color calc(700ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+.wg-era-time {
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+/* 左下角「返」字印（ArtifactView 的 onBack）：八角金框 + 四角回纹 + 宋体「返」。
+   默认按当前朝代主题色半透明落印；hover／focus 才提到满不透明并起一圈同色外发光。
+   光晕走 filter: drop-shadow——它取的是图形的 alpha，故亮起来的是笔画，
+   不是套在图标外面的一只方框（box-shadow 会犯这个错，也就成了卡片）。
+   第二行 filter 用 color-mix 把主题色压到 42% 透明度；不认 color-mix 的浏览器只留第一行暗金兜底。 */
+.wg-back {
+  position: absolute;
+  left: var(--app-pad);
+  bottom: calc(var(--app-pad) * 0.7);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-serif);
+  color: var(--theme-color);
+  opacity: 0.55;
+  cursor: pointer;
+  transition:
+    opacity calc(700ms * var(--site-motion, 1)) var(--ease-ink),
+    color calc(700ms * var(--site-motion, 1)) var(--ease-ink),
+    filter calc(700ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+.wg-back-mark {
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+}
+
+.wg-back-frame {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+}
+
+.wg-back-frame--inner {
+  stroke-width: 0.6;
+  opacity: 0.55;
+}
+
+.wg-back-frets {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.wg-back-glyph {
+  fill: currentColor;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+  text-anchor: middle;
+}
+
+.wg-back-word {
+  font-size: 13px;
+  letter-spacing: 7px;
+  text-indent: 7px;
+}
+
+.wg-back:hover,
+.wg-app .wg-back:hover,
+.wg-app .wg-back:focus-visible {
+  opacity: 1;
+  color: var(--theme-color);
+  filter: drop-shadow(0 0 9px var(--gold-faint));
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--theme-color) 42%, transparent));
+}
+
+.wg-back:focus-visible {
+  outline: 1px solid var(--cinnabar);
+  outline-offset: 10px;
+}
+
+.wg-back:active {
+  opacity: 0.82;
+}
+
+/* 右列：3D 展示区。撤掉底板、边框与投影，模型直接浮在宣纸底上 */
+.wg-right {
+  position: relative;
+  flex: 3 1 0;
+  min-width: 0;
+  height: min(72vh, 640px);
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 模型未入库时的右列占位：只留 1px 细线框与一句弱墨说明（铁律 2：不起卡片、不加圆角与投影）。
+   虚线读作「待补」而不是「成品」，与长卷底图的占位写法同一套语汇。 */
+.wg-model-blank {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--hairline);
+  border-radius: 2px;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+}
+
+/* 朝代时间线：细线导航 + 朱砂短下划线作当前态 */
+.wg-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wg-timeline__dynasties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px clamp(8px, 1.6vw, 24px);
+  margin: 0;
+  padding: 0 0 14px;
+  list-style: none;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.wg-nav-btn {
+  position: relative;
+  padding: 4px 2px 8px;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.wg-nav-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--cinnabar);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur) var(--ease);
+}
+
+.wg-nav-btn:hover:not(:disabled),
+.wg-nav-btn.is-active {
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.wg-nav-btn.is-active::after {
+  transform: scaleX(1);
+}
+
+.wg-nav-btn:disabled {
+  color: var(--ink-faint);
+}
+
+.wg-timeline__artifacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wg-chip {
+  padding: 4px 12px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  border-color: var(--hairline);
+}
+
+.wg-chip:hover:not(:disabled) {
+  color: var(--cinnabar);
+  border-color: var(--cinnabar);
+  background: var(--cinnabar-wash);
+}
+
+.wg-chip.is-active {
+  color: var(--cinnabar);
+  border-color: var(--cinnabar);
+}
+
+.wg-chip__note {
+  margin-left: 4px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+}
+
+/* 单元导语：古典画册的卷首小字，无任何线框与色块 */
+.wg-narrative {
+  position: relative;
+  width: min(600px, 100%);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* 顶部小字（朝代 · 时期）：16px，色阶退一档 */
+.wg-narrative strong {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  letter-spacing: 2px;
+  color: var(--ink-muted);
+}
+
+.wg-narrative p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+/* 知识卡：无框说明文字（虚线框与实线框全部删除），仅留排印节奏 */
+.wg-card {
+  width: min(600px, 100%);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* 大标题（如"青铜爵"）：36px 宋体，字距 4px，下方留出呼吸 */
+.wg-card h2 {
+  margin: 0 0 34px;
+  padding: 0;
+  font-size: calc(36px * var(--site-type));
+  letter-spacing: 4px;
+  color: var(--ink);
+  border: 0;
+}
+
+/* 左列标签、右列内容：列间留白拉开，行高统一 2.0 */
+.wg-card dl {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  column-gap: 40px;
+  row-gap: 12px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.wg-card dt {
+  padding-top: 1px;
+  font-size: 16px;
+  line-height: 2;
+  letter-spacing: 0.24em;
+  color: var(--ink-muted);
+}
+
+.wg-card dd {
+  margin: 0;
+  font-size: 16px;
+  line-height: 2;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+
+.wg-empty {
+  margin: 0;
+  padding: 24px 0;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+}
+
+/* 热点：暗金圆点 + 深褐描边，不再以朱砂压在模型上 */
+.wg-hotspot {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--paper);
+  background: var(--spot);
+  border: 1px solid rgba(51, 48, 43, 0.4);
+  border-radius: 50%;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.wg-hotspot:hover:not(:disabled) {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.wg-hotspot__tip {
+  width: 168px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.8;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--site-radius);
+}
+
+/* 手势浮层：仅极淡灰褐文字，无白底无边框，不抢戏 */
+.wg-gesture {
+  position: absolute;
+  right: clamp(12px, 2vw, 24px);
+  bottom: clamp(12px, 2.5vh, 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 210px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.wg-gesture__video {
+  width: 100%;
+  max-width: 140px;
+  border: 0;
+  border-radius: 8px;
+}
+
+.wg-gesture p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  letter-spacing: 0.03em;
+  color: var(--ink-faint);
+}
+
+.wg-gesture button {
+  padding: 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 右列降级按钮：悬停改深褐，不再用朱砂抢戏 */
+.wg-gesture button:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: transparent;
+}
+
+/* 提示：纸面浮签，同款柔和投影；解锁提示用朱砂描边点睛 */
+.wg-toast {
+  position: fixed;
+  left: 50%;
+  z-index: 20;
+  max-width: min(86vw, 560px);
+  padding: calc(10px * var(--site-space)) calc(22px * var(--site-space));
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--site-radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+  animation: wg-toast-in calc(180ms * var(--site-motion, 1)) ease-out;
+}
+
+.wg-toast--feedback {
+  bottom: clamp(20px, 4vh, 44px);
+  transform: translateX(-50%);
+}
+
+.wg-toast--unlock {
+  top: 16px;
+  transform: translateX(-50%);
+  color: var(--cinnabar);
+  border-color: var(--cinnabar);
+}
+
+@keyframes wg-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* —— 首页开场 LandingPage（第二十六轮）：三张纸版式 ——
+   底下整屏画面带（.lp-base）不参与位移；上下两张宣纸（.lp-half）各携题字向上/下抽离（framer 驱动 0.95s）。
+   纸色块 .lp-paper 自带羽化 mask；题字是纸色的兄弟节点、不被 mask 裁切——纸色渐隐而字完整，
+   万古字脚 / 恒卷字头压在画面带上。位移期间 .lp-veil 以宣纸色收幕，与 StoryTransition 衔接无闪白。 */
+
+/* 素材挂点 B：宣纸纹理入库后只改这一行为 url('/assets/landing-paper.webp')（接入时余影降 6%、纹理 3%） */
+:root {
+  --lp-paper-tex: none;
+  /* 首页专用暖纸与题字墨色：只作用于两片纸，全站 --paper 保持 #F4F1EA 冷纸 */
+  --lp-paper: #e9dcc0;
+  --lp-title: #4f462e;
+  --lp-title-font: 'WanGuTitle', 'SiyinSong', 'Songti SC', SimSun, serif;
+  --lp-display: 'WanGuDisplay', 'Playfair Display', 'Times New Roman', serif;
+}
+
+/* 整屏覆盖：z-index 200 高于圆盘列（50），抽离时压在展馆之上 */
+.lp {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  background: var(--paper);
+  font-family: var(--site-font);
+}
+
+.lp:focus-visible {
+  outline: 1px solid var(--cinnabar);
+  outline-offset: -14px;
+}
+
+/* 屏幕阅读器专用的真实标题（视觉上两枚 h1 均 aria-hidden） */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 底纸：整屏画面带，cover 铺满，退场只轻微推近提亮 */
+.lp-base {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* 古画未入库时的暖调墨晕占位：三团极淡墨/赭径向晕 + 极细帘纹，无占位文案 */
+.lp-base-fallback {
+  position: absolute;
+  inset: 0;
+  background-color: var(--paper-deep);
+  background-image:
+    radial-gradient(58% 44% at 24% 30%, rgba(51, 48, 43, 0.16), rgba(51, 48, 43, 0) 70%),
+    radial-gradient(46% 38% at 76% 58%, rgba(140, 122, 70, 0.15), rgba(140, 122, 70, 0) 68%),
+    radial-gradient(72% 54% at 48% 92%, rgba(110, 103, 92, 0.14), rgba(110, 103, 92, 0) 66%),
+    repeating-linear-gradient(90deg, rgba(168, 159, 145, 0.05) 0 1px, rgba(168, 159, 145, 0) 1px 5px);
+}
+
+/* 古画就位后 onLoad 0.4s 淡入盖住占位；降饱和微提亮，让纸色与题字坐在同一层灰度上 */
+.lp-base-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  filter: saturate(0.62) brightness(1.03) contrast(0.96);
+  opacity: 0;
+  transition: opacity 0.4s ease-in-out;
+}
+
+.lp-base-img.is-ready {
+  opacity: 1;
+}
+
+/* 上下各 20vh 暖纸色渐隐（有效画面 20–80vh）+ 全图暖色叠色 */
+.lp-base-scrim {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(180deg, var(--lp-paper) 0, rgba(233, 220, 192, 0) 20vh),
+    linear-gradient(0deg, var(--lp-paper) 0, rgba(233, 220, 192, 0) 20vh),
+    linear-gradient(rgba(233, 220, 192, 0.1), rgba(233, 220, 192, 0.1));
+}
+
+/* 两张纸片只做位移容器；纸色与文字是兄弟节点，文字不被纸色 mask 裁切 */
+.lp-half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  z-index: 2;
+  will-change: transform;
+}
+
+.lp-half--top {
+  top: 0;
+  height: 40vh;
+}
+
+.lp-half--bottom {
+  bottom: 0;
+  height: 38vh;
+}
+
+.lp-paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--lp-paper);
+  background-image: var(--lp-paper-tex, none);
+  background-size: cover;
+  background-position: center;
+  background-blend-mode: multiply;
+}
+
+/* 纸面余影：把底图本身以 9% 叠回纸面，使两片纸与画面带同一张古画、不跳色。
+   PAINTING_SRC 为 null（占位态）时组件不挂 .lp--painted，此余影不渲染。 */
+.lp--painted .lp-paper::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: url('/assets/landing-painting.webp') center / cover;
+  opacity: 0.09;
+  pointer-events: none;
+}
+
+.lp-half--top .lp-paper::after {
+  top: 0;
+}
+
+.lp-half--bottom .lp-paper::after {
+  bottom: 0;
+}
+
+/* 上纸：可见纸面 0–23vh，23vh→+52px 羽化归零 */
+.lp-half--top .lp-paper {
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 23vh, transparent calc(23vh + 52px));
+  mask-image: linear-gradient(180deg, #000 0, #000 23vh, transparent calc(23vh + 52px));
+}
+
+/* 下纸：容器 62–100vh（局部坐标），可见纸面 82–100vh（局部 20vh），向上 52px 羽化归零 */
+.lp-half--bottom .lp-paper {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent calc(20vh - 52px), #000 20vh);
+  mask-image: linear-gradient(180deg, transparent 0, transparent calc(20vh - 52px), #000 20vh);
+}
+
+/* 两层几乎看不见的重复大字暗纹（随纸片一起抽离） */
+.lp-ghost {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.lp-ghost--top {
+  top: 1.5vh;
+  left: -4vw;
+  font-size: 11vw;
+  letter-spacing: 0.3em;
+  opacity: 0.05;
+  filter: blur(10px);
+  transform: scale(1.04);
+  will-change: filter;
+}
+
+.lp-ghost--bottom {
+  bottom: 1vh;
+  right: -4vw;
+  font-size: 7.5vw;
+  letter-spacing: 0.2em;
+  opacity: 0.05;
+  filter: blur(8px);
+  will-change: filter;
+}
+
+/* 移动端关掉虚字模糊：低端机大面积 blur 会掉帧 */
+@media (max-width: 900px) {
+  .lp-ghost--top,
+  .lp-ghost--bottom {
+    filter: none;
+    opacity: 0.06;
+  }
+}
+
+/* 四枚大字：纳米老宋，暗褐墨色；上排「万古」紧排、下排「恒卷」拉开；1440 下 14.6vw=210px */
+.lp-title {
+  position: absolute;
+  margin: 0;
+  font-family: var(--lp-title-font);
+  font-weight: 400;
+  font-size: clamp(72px, 14.6vw, 260px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--lp-title);
+  opacity: 0.94;
+}
+
+.lp-title--top {
+  left: 6vw;
+  top: 9.8vh;
+}
+
+/* 负右 margin 抵掉末字后的 .32em 字距空隙，使「卷」右缘贴齐 92vw */
+.lp-title--bottom {
+  right: 8vw;
+  bottom: 9vh;
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+}
+
+/* 英文题字：Fredericka the Great，一行 nowrap，弱化陪衬 */
+.lp-latin {
+  position: absolute;
+  right: 7vw;
+  top: 16.7vh;
+  margin: 0;
+  font-family: var(--lp-display);
+  font-weight: 400;
+  font-size: 68px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0.62;
+}
+
+.lp-latin span {
+  display: inline;
+}
+
+/* 朱印：竖条白文 SVG「恒卷」，缺角＋渗墨滤镜，multiply 咬进纸面；
+   左缘贴英文块左缘 −18px（1440 实测 ≈557px） */
+.lp-seal {
+  position: absolute;
+  left: 557px;
+  top: 96px;
+  width: 36px;
+  height: 54px;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* 印面朱色吃全站 --cinnabar（presentation attribute 里 var() 兼容性不稳，CSS 兜一层） */
+.lp-seal .lp-seal-ink {
+  fill: var(--cinnabar);
+}
+
+/* 左下落款：朱记（实心点＋空心圈）+ 诗行 + 细线 + 拉丁副标（坐标相对整屏，故容器铺满下纸片；
+   1440×900 验收值：朱记@(86,772) 诗行@(128,768) 细线@(86,806) 副标@(86,820)） */
+.lp-colophon {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lp-verse {
+  position: absolute;
+  left: 6vw;
+  top: 23.33vh;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.lp-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+}
+
+.lp-ring {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: 0 14px 0 4px;
+  border: 2px solid var(--cinnabar);
+  border-radius: 50%;
+}
+
+/* 诗行与副标之间的横贯细线：620px，ink-muted 45% */
+.lp-rule {
+  position: absolute;
+  left: 6vw;
+  top: 27.56vh;
+  width: 620px;
+  height: 1px;
+  margin: 0;
+  background: var(--ink-muted);
+  opacity: 0.45;
+}
+
+.lp-latin-sub {
+  position: absolute;
+  left: 6vw;
+  top: 29.11vh;
+  margin: 0;
+  font-family: var(--lp-display);
+  font-size: 38px;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  color: var(--ink);
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+/* 提示行：呼吸 .35↔.8（3s，CSS 关键帧驱动，reduced-motion 下静止），text-indent 配平末字字距 */
+.lp-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 2.4vh;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: var(--ink);
+  opacity: 0.45;
+  white-space: nowrap;
+  animation: lp-breath 3s ease-in-out infinite;
+}
+
+@keyframes lp-breath {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 0.35; }
+}
+
+/* 宣纸色白幕：z 高于两张纸片，pointer-events 不挡点击 */
+.lp-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--paper);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 减弱动效兜底：纸片不位移（framer MotionConfig 已禁用 transform 动画），白幕淡入由组件缩至 0.3s */
+@media (prefers-reduced-motion: reduce) {
+  .lp-half { transform: none !important; }
+  .lp-hint { animation: none; opacity: 0.8; }
+}
+
+/* —— 朝代选择页 EraSelector（第十五轮）：2D 梯形卷轴底座 · 纸雕沙盘 ——
+   摄像机正前方微微俯视：左上方（远）小、右下方（近）大；光源正上方、微微偏左。
+   全场景纯 2D：无 perspective / rotateX / rotateY / preserve-3d，纸片不做 skew/rotate 扭曲。
+   · .ps        无透视；页面底光与底盘同向渐变，画面角落不露虚空。
+   · .ps-desk   2D 梯形卷轴底座：120vw × 80vh 绝对居中，
+                clip-path: polygon(5% 10%, 95% 30%, 100% 95%, 0% 80%) 裁出左高右低、
+                向右下延伸的梯形纸面；宣纸色 #F4F1EA + 微弱左暗右亮渐变；
+                不加 drop-shadow / box-shadow，直接贴合背景，不产生悬浮错觉。
+   · .ps-stage  纯 2D 舞台（全屏左右各留 5%）。
+   · .ps-slot   left/bottom/z 定值（bottom 由 data.ts 从任务书 top 锚点 calc 换算），
+                transform 只 scale(景深)，origin bottom left——底脚锚定、左上角恒落任务坐标。
+   · .ps-piece  framer 只动画 opacity/y；无边框无圆角，三层 drop-shadow 顺未来 PNG 的不规则
+                边缘产生真实厚度：左上白硬边=高光、右下黑硬边=纸张切面、右下大模糊影=长投影；
+                hover 金色描边光晕。
+   景深坐标取 data/scene/data.ts（任务书定值，三朝互遮/两朝错落）；内容与主题色仍同源 phases.ts 与 eras.ts。 */
+
+.ps {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  overflow: hidden;
+  /* 窄屏/矮屏整纸收小倍率：乘进 slot 的 scale，也乘进 data.ts bottom 的 calc 补偿，任务书坐标一字不改 */
+  --ps-piece-scale: 1;
+  background-color: var(--site-bg);
+  background-image: linear-gradient(135deg, #f4f1ea 0%, #eae5d9 100%);
+  user-select: none;
+  outline: none;
+}
+
+.ps:focus-visible {
+  outline: 1px solid var(--cinnabar);
+  outline-offset: -14px;
+}
+
+/* 氛围底：drifting 墨雾浮在底盘之上、纸片之下（纯装饰叶子），不压扁空间 */
+.ps-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ps-mist {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(46px);
+  mix-blend-mode: multiply;
+}
+
+.ps-mist--a {
+  width: 62vw;
+  height: 62vw;
+  left: -12vw;
+  top: -16vw;
+  background: radial-gradient(circle, rgba(110, 103, 92, 0.12), rgba(110, 103, 92, 0) 70%);
+  animation: ps-drift-a 28s var(--ease-ink) infinite alternate;
+}
+
+.ps-mist--b {
+  width: 56vw;
+  height: 56vw;
+  right: -14vw;
+  bottom: -20vw;
+  background: radial-gradient(circle, rgba(140, 122, 70, 0.12), rgba(140, 122, 70, 0) 70%);
+  animation: ps-drift-b 34s var(--ease-ink) infinite alternate;
+}
+
+@keyframes ps-drift-a {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(6vw, 4vh) scale(1.14); }
+}
+
+@keyframes ps-drift-b {
+  from { transform: translate(0, 0) scale(1.06); }
+  to { transform: translate(-5vw, -3vh) scale(1); }
+}
+
+/* 纸纹颗粒：极淡的纵横帘纹叠在整屏，纯装饰叶子 */
+.ps-grain {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(168, 159, 145, 0.035) 0 1px, rgba(168, 159, 145, 0) 1px 3px),
+    repeating-linear-gradient(90deg, rgba(168, 159, 145, 0.03) 0 1px, rgba(168, 159, 145, 0) 1px 4px);
+  pointer-events: none;
+}
+
+/* 卷轴底座：2D 梯形宣纸，120vw × 80vh 绝对居中。
+   clip-path 强制裁出左高右低、向右下角延伸的梯形纸面（任务书定值多边形）；
+   宣纸色 #F4F1EA 上叠微弱左暗右亮渐变与极淡帘纹。
+   铁律：不加 drop-shadow / box-shadow / border——底座直接贴合背景，不悬浮；
+   纸片的厚度与投影全部由 .ps-piece 自己的多层 drop-shadow 兑现。
+   纯叶子节点，framer 只淡入 opacity（组件 DESK 0.9s），几何恒定 */
+.ps-desk {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  width: 120vw;
+  height: 80vh;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(5% 10%, 95% 30%, 100% 95%, 0% 80%);
+  background-color: #f4f1ea;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(168, 159, 145, 0.05) 0 1px, rgba(168, 159, 145, 0) 1px 7px),
+    linear-gradient(90deg, #ebe6da 0%, #f4f1ea 48%, #f9f6ef 100%);
+  pointer-events: none;
+}
+
+/* 2D 舞台：纯 2D，无 transform——纵深完全靠 scale 近大远小 + z-index 遮挡。
+   左右 5% 留白防纸片贴屏边 */
+.ps-stage {
+  position: absolute;
+  inset: 0 5%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 阶段层：AnimatePresence 按 phaseId 整层换。只负责错峰编排（staggerChildren），
+   自身不带 transform/opacity，层序由 slot 的 z-index 决定 */
+.ps-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 纸片插槽：left/bottom/z-index 由组件按 data.ts 定值写。bottom 是任务书 top 锚点的 calc
+   换算（含 --ps-piece-scale 补偿），配合 origin bottom left 的纯 scale，纸片视觉左上角
+   恒落任务坐标。铁律：只写 scale，绝不写 skew/rotate/rotateX——纸片是方正卡纸，不做任何扭曲。
+   framer 的内联 transform 只落在内层 .ps-piece，抢不到这一层的姿态（两层 transform 分属两层元素） */
+.ps-slot {
+  position: absolute;
+  transform: scale(calc(var(--slot-scale, 1) * var(--ps-piece-scale, 1)));
+  transform-origin: 0 100%;
+  pointer-events: none;
+}
+
+/* 纸片本体：framer 只动画 opacity/y（入场 y30→0、退场 y→20），姿态恒定在 slot。
+   真实纸雕铁律：绝不写 border 与 border-radius，也不画假椭圆——纸张厚度与光影全交给
+   三层 drop-shadow，顺着未来透明底 PNG 的不规则边缘自动贴合：
+   ① -1.5px -1.5px 白硬边 = 左上受光高光厚度；② 2px 2px 黑硬边 = 右下纸张切面厚度；
+   ③ 15px 20px 10px 大模糊影 = 左上光源投在底面上的长投影。
+   filter 落在纸片本体：背景不透明时剪影即整张纸，换 PNG 后阴影随轮廓走 */
+.ps-piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
+  font-family: var(--font-serif);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* 建筑大纸片：整块即按钮。--piece-theme 由组件注入该朝 themeColor。
+   纸面不透明渐变（近处受光略亮），任务书三层厚度影 + 第四层透明金晕预留位，
+   hover 时金晕原位渐显，filter 链等长插值不跳变 */
+.ps-piece--building {
+  padding: 24px 20px 118px;
+  background: linear-gradient(180deg, #faf7f0 0%, #ece5d7 100%);
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15))
+    drop-shadow(0 0 0 rgba(212, 175, 55, 0));
+  transition: filter calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+/* 朝代白描 logo（eras.ts 的 path）：占位画芯，主题色细线 */
+.ps-piece-logo {
+  width: 120px;
+  height: 120px;
+  margin-bottom: auto;
+  color: var(--piece-theme, var(--ink-muted));
+  opacity: 0.9;
+}
+
+.ps-piece-logo svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ps-piece-name {
+  margin-top: 16px;
+  font-size: 64px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--ink);
+  transition: color calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+.ps-piece-time {
+  margin-top: 10px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--ink-faint);
+}
+
+/* 「点击入卷」只在 hover/focus 浮现：平时是干净的纸片，靠近才给出行动提示 */
+.ps-piece-cta {
+  margin-top: 12px;
+  font-size: 11px;
+  letter-spacing: 4px;
+  text-indent: 4px;
+  color: var(--piece-theme, var(--ink-muted));
+  opacity: 0;
+  transition: opacity calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+/* 悬停梦幻金色描边（保留原交互）：任务书三层影不动，第四层金晕 0 0 15px 渐显，0.3s；
+   上浮 y-8 / scale1.02 仍由 framer whileHover 兑现。选择器带 .ps 压过全局 button:hover 的朱砂 */
+.ps .ps-piece--building:hover,
+.ps .ps-piece--building:focus-visible {
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15))
+    drop-shadow(0 0 15px rgba(212, 175, 55, 0.4));
+}
+
+.ps .ps-piece--building:hover .ps-piece-name,
+.ps .ps-piece--building:focus-visible .ps-piece-name {
+  color: var(--piece-theme, var(--ink));
+}
+
+.ps .ps-piece--building:hover .ps-piece-cta,
+.ps .ps-piece--building:focus-visible .ps-piece-cta {
+  opacity: 1;
+}
+
+.ps-piece--building:focus-visible {
+  outline: 1px solid var(--cinnabar);
+  outline-offset: 5px;
+}
+
+/* 文物小纸片：纯装饰，竖排名签 + 一枚朱印，不接事件；
+   z 可大于建筑（青铜爵挡夏底部、后母戊鼎压商角），形成物理遮挡。
+   同样无边框无圆角，纸面不透明，任务书三层厚度影与建筑同光源同口径 */
+.ps-piece--artifact {
+  justify-content: center;
+  gap: 16px;
+  padding: 30px 16px 70px;
+  background: linear-gradient(180deg, #f7f4ed 0%, #ede7da 100%);
+  border: 0;
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15));
+}
+
+.ps-art-name {
+  writing-mode: vertical-rl;
+  font-size: 26px;
+  letter-spacing: 6px;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
+/* 朱印：方章本色，不做 rotate 扭曲 */
+.ps-art-seal {
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(179, 58, 47, 0.5);
+  background: rgba(179, 58, 47, 0.08);
+}
+
+/* 主角立牌：姿态与所有纸片共用 .ps-slot（纯 scale 0.6），认人靠朱砂名签。
+   无边框无圆角，任务书三层厚度影同光源；不是 motion 元素：挂载时一次性 1.2s 淡入（纯 CSS），
+   永不参与任何退场，跨阶段常驻 */
+.ps-piece--hero {
+  gap: 10px;
+  padding: 26px 20px 104px;
+  background: linear-gradient(180deg, #f2eee4 0%, #e6e0d2 100%);
+  border: 0;
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15));
+  animation: ps-hero-in 1.2s ease-out both;
+}
+
+@keyframes ps-hero-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ps-hero-figure {
+  width: 150px;
+  height: 250px;
+  margin-bottom: auto;
+  fill: var(--ink);
+  opacity: 0.78;
+}
+
+.ps-hero-tag {
+  font-size: 18px;
+  letter-spacing: 8px;
+  text-indent: 8px;
+  color: rgba(179, 58, 47, 0.8);
+}
+
+/* 真图到位后的唯一接入点：占位块换成 <img className="ps-img" src={item.img}>，
+   100% + contain + 底边对齐，透明底素材不拉伸 */
+.ps-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  pointer-events: none;
+}
+
+/* 退场遮罩：宣纸色淡入盖住整屏（叶子节点 opacity），根节点 opacity 恒为 1，沙盘构图不被压扁 */
+.ps-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: var(--site-bg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 当前阶段题签：卷首竖排，极淡，非交互，给一眼方位 */
+.ps-phase {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  z-index: 40;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  letter-spacing: 6px;
+  writing-mode: vertical-rl;
+  color: var(--ink);
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* UI 绝对隔离：翻页按钮在梯形底座与纸片舞台之外（.ps 直接子级），z-index 9999，永不被遮挡。
+   上一阶段固定 top:5% left:5%，下一页固定 bottom:5% right:5%；
+   默认 opacity 0.3，hover/focus 0.8 并吃当前阶段主题色，宋体无边框。
+   padding 撑出宽大隐形热区；选择器带 .ps 压过全局 button:hover 的朱砂（0,3,0 > 0,2,1） */
+.ps-nav {
+  position: absolute;
+  z-index: 9999;
+  padding: 18px 22px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 4px;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0.3;
+  cursor: pointer;
+  /* 前景纸片可能伸到按钮脚下：宣纸色字晕把笔画从纸面/投影上托起，不加底块不破坏无边框语汇 */
+  text-shadow:
+    0 0 2px var(--site-bg),
+    0 0 6px var(--site-bg),
+    0 0 12px var(--site-bg);
+  transition:
+    opacity calc(600ms * var(--site-motion, 1)) var(--ease-ink),
+    color calc(600ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+.ps-nav--prev { top: 5%; left: 5%; }
+.ps-nav--next { bottom: 5%; right: 5%; }
+
+.ps .ps-nav:hover,
+.ps .ps-nav:focus-visible {
+  opacity: 0.8;
+  color: var(--theme-color);
+  border-color: transparent;
+}
+
+.ps-nav:active { opacity: 0.55; }
+
+/* 响应式：只整纸收小（--ps-piece-scale 同时乘进 slot 的 scale 与 bottom 的 calc 补偿），
+   任务书坐标一字不改。前景「周」允许少量出画（前景取景），但题签恒在屏内、整块可点 */
+@media (max-width: 1280px) {
+  .ps { --ps-piece-scale: 0.85; }
+}
+
+@media (max-width: 900px) {
+  .ps { --ps-piece-scale: 0.62; }
+}
+
+@media (max-width: 480px) {
+  .ps { --ps-piece-scale: 0.38; }
+  .ps-piece-time,
+  .ps-piece-cta,
+  .ps-hero-tag,
+  .ps-art-name { display: none; }
+  .ps-phase { font-size: 12px; letter-spacing: 4px; }
+}
+
+/* 矮横屏：整纸收小，保证前景「周」的题签不出下缘（top 锚定恒定，纸高随倍率收小） */
+@media (max-height: 700px) and (min-width: 901px) {
+  .ps { --ps-piece-scale: 0.75; }
+}
+
+@media (max-height: 560px) and (min-width: 901px) {
+  .ps { --ps-piece-scale: 0.55; }
+}
+
+@media (max-height: 480px) {
+  .ps { --ps-piece-scale: 0.34; }
+  .ps-piece-time,
+  .ps-piece-cta,
+  .ps-hero-tag,
+  .ps-art-name { display: none; }
+}
+
+/* 减弱动效：墨雾停漂移、主角不淡入、过渡即时；
+   纸片入场/退场由组件 useReducedMotion 直接呈现（无位移） */
+@media (prefers-reduced-motion: reduce) {
+  .ps-mist { animation: none; }
+  .ps-piece--hero { animation: none; }
+  .ps-piece,
+  .ps-piece--building,
+  .ps-piece-name,
+  .ps-piece-cta,
+  .ps-nav { transition: none; }
+}
+
+/* —— 「未来」占位舞台 FuturePage：卷尽处的空白一页，只留题辞与归卷按钮 —— */
+.fp {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background-color: var(--site-bg);
+  background-image:
+    radial-gradient(58% 42% at 50% 44%, rgba(247, 244, 237, 0.7), rgba(247, 244, 237, 0) 72%),
+    radial-gradient(70% 44% at 50% 104%, rgba(110, 103, 92, 0.1), rgba(110, 103, 92, 0) 66%);
+}
+
+.fp-brand {
+  position: absolute;
+  left: 50%;
+  top: 3vh;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 8px;
+  text-indent: 8px;
+  color: var(--ink-muted);
+}
+
+.fp-center { text-align: center; }
+
+.fp-title {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 44px);
+  letter-spacing: 16px;
+  text-indent: 16px;
+  color: var(--ink);
+}
+
+.fp-sub {
+  margin: 18px 0 0;
+  font-size: 13px;
+  letter-spacing: 6px;
+  text-indent: 6px;
+  color: var(--ink-muted);
+}
+
+.fp-back {
+  position: absolute;
+  left: 50%;
+  bottom: 6vh;
+  transform: translateX(-50%);
+  padding: 8px 26px;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 6px;
+  text-indent: 6px;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--site-radius);
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-toast {
+    animation: none;
+  }
+  .wg-nav-btn,
+  .wg-nav-btn::after,
+  .wg-chip,
+  .wg-hotspot,
+  .wg-orb,
+  .alb-spoke,
+  .alb-dot,
+  .ps-piece,
+  .ps-piece-name,
+  .ps-piece-cta,
+  .ps-nav,
+  .fp-back,
+  button {
+    transition: none;
+  }
+}
+
+/* 窄屏：三列纵向堆叠，圆盘收回列内完整展示（不出血、不平移） */
+@media (max-width: 720px) {
+  .wg-app {
+    padding: 16px;
+  }
+
+  .wg-layout {
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+  }
+
+  .wg-left {
+    flex: none;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .wg-orb,
+  .wg-left:hover .wg-orb {
+    --orb-size: min(60vw, 26vh);
+    margin-left: 0;
+    transform: none;
+  }
+
+  /* 触屏无悬停：圆盘收回列内完整展示，标签常驻可点 */
+  .alb-dot {
+    width: 38px;
+    height: 38px;
+    font-size: 11px;
+  }
+
+  .alb-dot.is-active {
+    box-shadow: inset 0 0 0 2px var(--label-bg), inset 0 0 0 3px var(--theme-color);
+  }
+
+  /* 小盘上的墨环与桌面同细（1px） */
+  .alb-pattern {
+    border-width: 1px;
+  }
+
+  .wg-mid {
+    flex: none;
+    align-self: auto;
+    padding: 0;
+    overflow-y: visible;
+  }
+
+  .wg-right {
+    flex: none;
+    align-self: auto;
+    width: 100%;
+    height: 42vh;
+  }
+
+  .wg-card,
+  .wg-narrative {
+    width: 100%;
+  }
+
+  .wg-card h2 {
+    margin-bottom: 24px;
+    font-size: calc(28px * var(--site-type));
+    letter-spacing: 3px;
+  }
+
+  .wg-card dl {
+    grid-template-columns: 4.5em minmax(0, 1fr);
+    column-gap: 20px;
+    row-gap: 8px;
+  }
+
+  .wg-card dt,
+  .wg-card dd {
+    font-size: 15px;
+  }
+
+  .wg-narrative p {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+
+  .wg-gesture {
+    right: 8px;
+    bottom: 12px;
+    max-width: 152px;
+    padding: 0;
+  }
+
+  .wg-gesture p {
+    font-size: 11px;
+    line-height: 1.75;
+  }
+
+  .wg-gesture button {
+    padding: 0;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+
+  /* 开场窄屏（≤720px，390×844 验收）：题字竖排贴两侧，下纸收窄为 84–100vh，上纸维持 0–23vh */
+  .lp-half--bottom .lp-paper {
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent calc(22vh - 52px), #000 22vh);
+    mask-image: linear-gradient(180deg, transparent 0, transparent calc(22vh - 52px), #000 22vh);
+  }
+
+  .lp-title {
+    writing-mode: vertical-rl;
+    font-size: clamp(56px, 20vw, 110px);
+  }
+
+  .lp-title--top {
+    left: 6vw;
+    top: 7vh;
+  }
+
+  /* 竖排时末字空隙落在下方：改用负下 margin 抵掉，右 margin 归零避免字被视口右缘裁切 */
+  .lp-title--bottom {
+    right: 6vw;
+    bottom: 12vh;
+    margin-right: 0;
+    margin-bottom: -0.32em;
+  }
+
+  .lp-latin {
+    right: 6vw;
+    top: 6vh;
+    font-size: clamp(16px, 4.6vw, 26px);
+  }
+
+  /* 390 宽下英文块左缘已越过 50vw，印若与英文同 top 会压字：改挂英文行下方、水平居中 */
+  .lp-seal {
+    left: 50vw;
+    top: 11.8vh;
+    margin-left: -12px;
+    width: 24px;
+    height: 36px;
+  }
+
+  .lp-dot,
+  .lp-ring {
+    width: 8px;
+    height: 8px;
+  }
+
+  .lp-ring {
+    margin: 0 10px 0 3px;
+  }
+
+  .lp-verse {
+    font-size: 12px;
+  }
+
+  .lp-rule {
+    width: 56vw;
+  }
+
+  .lp-latin-sub {
+    font-size: clamp(18px, 5vw, 24px);
+  }
+
+  .lp-hint {
+    font-size: 10px;
+  }
+
+  .lp-ghost--top {
+    font-size: 22vw;
+  }
+
+  .lp-ghost--bottom {
+    font-size: 14vw;
+  }
+
+  /* 窄屏左列已被圆盘占满：印只留图形、撤掉「归卷」二字，光晕也因此不再压着展签 */
+  .wg-back {
+    bottom: 18px;
+  }
+
+  .wg-back-word {
+    display: none;
+  }
+}
+
+/* —— 剧情过场 StoryTransition：固定 16:9 游戏舞台 · 冻结折线绝对匀速 · 摄像机死区跟随 ——
+   任务书类名串的 plain CSS 等价落地（项目无 Tailwind）：
+   最外层 w-screen h-screen flex items-center justify-center bg-[#F4F1EA] overflow-hidden → .st；
+   aspect-video + w-full + max-h-full + max-w-[177.78vh] → .st-frame（16:9 外框，任何屏幕比例居中收放）。
+   .st-stage 是 1600×900 虚拟舞台，inline transform: scale(外框宽/1600) 整体等比缩放：
+   舞台内折线 宽1%/宽8%+高12%/冻结终点段、left 28%、bottom 31%、h 28% 全是相对取值，窗口缩放只改 scale、零变形。
+   摄像机（第二十四轮·死区跟随）：三轨共享 trackX = -max(0, ladyX-350)——
+   .st-track（bg 画布层 z10）／.st-wall-track（wall z30＋死绑卷轴 z35）／.st-figure-track（仕女补偿轨 z40）。
+   仕女屏幕横坐标 = left + ladyX + trackX = left + min(ladyX,350)：前 350px 真走、越过后停在画面正中
+   （28%×1600+350=798≈800）踏步、背景 1:1 左退，根治「后期飞出屏幕」。仕女恒 z40 站墙前不被吞。
+   卷轴改挂墙轨内 z35（压墙 z30、低于仕女 z40）：死区下落在红门前行带内，留 bg 轨 z10 会被墙盖住。
+   摄像机初始 x 钉死 0：加载即见 bg.jpg 最左侧回廊边缘；left 28%/bottom 31% 由组件行内 style 钉死。
+   卷轴终点锁：世界 left 1653.75px = 28%×1600 + X_END(1065.75) + REACH(140)，bottom 157.5px → 落地线 742.5；
+   终点摄像机 -715.75 → 卷轴屏幕 938 / 仕女屏幕 798＝「刚好停在伸手可及处」。
+   wall.png 与 bg 同原点同高天然对齐（自然 2512×848，按舞台高 900 绘出宽≈2666）。
+   提示/方向标/旁白/遮罩题辞 scale(1/var(--st-scale)) 反向补偿（scale 在外、translate 在内）：窄屏下字号与触靶仍按屏幕像素可读。
+   铁律：宣纸底 / 深褐字 / 宋体 / 圆角 ≤4px / 一律 linear 或 easeInOut，无弹簧。 */
+.st {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  user-select: none;
+}
+
+/* 16:9 外框：width 100% 与 max-width 177.78vh 取小，max-height 100% 经 aspect-ratio 反算宽度 */
+.st-frame {
+  position: relative;
+  flex: none;
+  width: 100%;
+  max-width: 177.78vh;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+/* 虚拟舞台：固定 1600×900，inline scale 等比适配外框；内部一切绝对定位永不拉伸 */
+.st-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 900px;
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+
+.st-track {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.st-wall-track {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 世界画布 3790×1750：bg.jpg 按舞台高 900 贴底对齐 wall；画布高于舞台只为历史坐标基准，
+   卷轴第二十四轮起改挂墙轨（见 .st-scroll），此层只余 bg */
+.st-bg-layer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 3790px;
+  height: 1750px;
+}
+
+.st-bg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+  height: 900px;
+  width: auto;
+  max-width: none;
+}
+
+/* 卷轴死绑墙轨②（同 trackX 同原点）：left 1653.75px / bottom 157.5px 由组件行内 style 钉死
+   （终点锁反推：世界 1653.75、落地线 742.5＝终点脚线 729 前下方），此处只留层级与身高。
+   z35 压墙 z30、低于仕女轨 z40；初始 opacity 1，picking 保持、reading 淡出（显隐由组件 animate 驱动） */
+.st-scroll {
+  position: absolute;
+  z-index: 35;
+  height: 63px;
+  width: auto;
+  pointer-events: none;
+  /* 轮廓光：双层金色 drop-shadow，强度 0.7~1.0/4s easeInOut 微弱起伏，常亮不随人物距离变化 */
+  filter: drop-shadow(0 0 5px rgba(197, 160, 89, 0.55)) drop-shadow(0 0 14px rgba(197, 160, 89, 0.22));
+  animation: st-scroll-glow 4s ease-in-out infinite;
+}
+
+@keyframes st-scroll-glow {
+  0%, 100% {
+    filter: drop-shadow(0 0 3.5px rgba(197, 160, 89, 0.385)) drop-shadow(0 0 9.8px rgba(197, 160, 89, 0.154));
+  }
+  50% {
+    filter: drop-shadow(0 0 5px rgba(197, 160, 89, 0.55)) drop-shadow(0 0 14px rgba(197, 160, 89, 0.22));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-scroll {
+    animation: none;
+  }
+}
+
+.st-wall {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  z-index: 30;
+}
+
+/* 仕女摄像机补偿轨：style.x = trackX 与 bg/墙同值 → 屏幕坐标封顶 left+350，死区后停画面正中。
+   恒 z40 站在墙前：红墙从身后左退，前景人物全程可见不被吞 */
+.st-figure-track {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 仕女：left 28% / bottom 31% 由组件行内 style 钉死（初始脚底实踩左侧回廊高台），
+   此处只留身高，避免双源坐标；层级由补偿轨统一管理 */
+.st-figure {
+  position: absolute;
+  height: 28%;
+}
+
+.st-flip,
+.st-bob {
+  height: 100%;
+}
+
+.st-lady {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+
+/* —— 任务签／提示／方向键／金色箭头／旁白：零尺寸锚点＋scale(1/var(--st-scale)) 反向补偿
+   （顺序铁律：scale 在外层锚点、translate 在内层内容，否则窄屏会往一侧漂）—— */
+
+/* A·任务签锚点：舞台 left 4% / top 4%，内层绝对定位不居中（左上角即锚点）；pointer-events:none、不呼吸 */
+.st-mission {
+  position: absolute;
+  left: 4%;
+  top: 4%;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+  transform: scale(calc(1 / var(--st-scale, 1)));
+  transform-origin: 0 0;
+}
+
+/* 宣纸片：暖黄纸 #E8D8B8 α0.97＋1px 暗纸边（非装饰灰框），无圆角；角花另画在四角 */
+.st-mission-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px 12px 16px;
+  background: rgba(232, 216, 184, 0.97);
+  border: 1px solid rgba(120, 100, 70, 0.35);
+  border-radius: 0;
+}
+
+/* 极细纤维噪点：feTurbulence baseFrequency 0.9，整层 opacity 0.05 */
+.st-mission-grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+/* 四角角花：每角横竖两条 2px 短线（#3A3227 α0.6）＋末端 5px 回勾；
+   四角长度各异（横 24–34/竖 18–26），只画角不画整圈边框；tr/bl/br 用镜像复用同一路径 */
+.st-mission-corner {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.st-mission-corner path {
+  fill: none;
+  stroke: #3a3227;
+  stroke-width: 2;
+  stroke-opacity: 0.6;
+}
+
+.st-mission-corner-tl { left: -1px; top: -1px; }
+.st-mission-corner-tr { right: -1px; top: -1px; transform: scaleX(-1); }
+.st-mission-corner-bl { left: -1px; bottom: -1px; transform: scaleY(-1); }
+.st-mission-corner-br { right: -1px; bottom: -1px; transform: scale(-1, -1); }
+
+/* 朱印「卷」：20×20、朱砂字 13px＋1px 朱砂细框 */
+.st-mission-seal {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #b33a2f;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1;
+  color: #b33a2f;
+}
+
+/* 两拍同格叠放（grid 1/1）：交叉淡切时版面宽度恒定、零重排 */
+.st-mission-text {
+  display: grid;
+}
+
+.st-mission-beat {
+  grid-area: 1 / 1;
+}
+
+.st-mission-line {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+  color: #33302b;
+}
+
+.st-mission-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  color: #2f2a22;
+}
+
+/* B·提示锚点：舞台 left 58% / top 50%（位置冻结不动） */
+.st-hint {
+  position: absolute;
+  left: 58%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+  transform: scale(calc(1 / var(--st-scale, 1)));
+  transform-origin: 0 0;
+}
+
+.st-hint-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 250px;
+  transform: translateY(-50%);
+  text-align: left;
+}
+
+/* 22px/字距 1.5px 常亮（呼吸动画已删），无框无底靠纸背光 */
+.st-hint-text {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 1.5px;
+  line-height: 2;
+  color: #33302b;
+  text-shadow: 0 1px 0 rgba(244, 241, 234, 0.5), 0 0 14px rgba(244, 241, 234, 0.8);
+}
+
+/* 手动断行：两个块级 span 各占一行，禁止自动换行（窄屏放开为最多 3 行） */
+.st-hint-text span {
+  display: block;
+  white-space: nowrap;
+}
+
+/* C·方向键锚点：舞台 left/right 3%＋bottom 10% ＋ 内层 translate(-50%,-50%) → 中心落 (48,810)/(1552,810)，
+   与旁白中心线 y=810 同一条水平线 */
+.st-step-anchor {
+  position: absolute;
+  bottom: 10%;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+  transform: scale(calc(1 / var(--st-scale, 1)));
+  transform-origin: 0 0;
+}
+
+.st-step-anchor-l { left: 3%; }
+.st-step-anchor-r { right: 3%; }
+
+.st-step-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+}
+
+/* 方向键：块面箭头（实心朱砂＋金 1.5px 描边＋外侧 1px 纸色圈），常态 .85 / hover 1 / active .9；
+   68×68 不可见热区保证手机点得到 */
+.st-step {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  opacity: 0.85;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.st-step-icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  overflow: visible;
+}
+
+/* 双路径叠描：底路径纸色 3.5px（=金 1.5＋两侧各 1px 纸边）、面路径金 1.5px；转角小圆 */
+.st-step-edge {
+  fill: #b33a2f;
+  stroke: #f4f1ea;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.st-step-face {
+  fill: #b33a2f;
+  stroke: #c5a059;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.st-step:hover {
+  opacity: 1;
+}
+
+.st-step:active {
+  opacity: 0.9;
+}
+
+/* D·星芒指示件锚点：舞台 right 9% / top 50%，内层右缘钉锚点＋translate(50%,-50%) → 中心落 (1456,450)；
+   仅卷轴还在画外（ladyX <= SCROLL_ENTER_X）时挂载，延迟 1.5s 淡入、呼吸 0.82↔1.0/4s，越过阈值淡出卸载 */
+.st-gold {
+  position: absolute;
+  right: 9%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+  transform: scale(calc(1 / var(--st-scale, 1)));
+  transform-origin: 0 0;
+}
+
+.st-gold-inner {
+  position: absolute;
+  right: 0;
+  top: 0;
+  transform: translate(50%, -50%);
+}
+
+.st-gold-breath {
+  line-height: 0;
+}
+
+/* 119×136 画布显示高 72px（宽约 63px）；折角外缘拐点 x130 略超画布，overflow:visible 保住弧尖 */
+.st-gold-icon {
+  display: block;
+  height: 72px;
+  width: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 7px rgba(240, 212, 154, 0.5));
+}
+
+.st-gold-arc,
+.st-gold-ring {
+  fill: #f0d49a;
+  stroke: #8c7a46;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+/* E·旁白锚点：舞台 left 50% / bottom 10%（中心线 y=810 与方向键同线），单行居中永不换行；
+   显隐/淡入淡出由组件 animate 驱动 */
+.st-narr {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+  transform: scale(calc(1 / var(--st-scale, 1)));
+  transform-origin: 0 0;
+}
+
+.st-narr-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+}
+
+/* 21px/字距 1px 深褐；不加底，1px 纸色四向描边保住深绿树上的对比度 */
+.st-narr-text {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: 1px;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #33302b;
+  text-shadow: 1px 0 #f4f1ea, -1px 0 #f4f1ea, 0 1px #f4f1ea, 0 -1px #f4f1ea, 0 0 2px rgba(244, 241, 234, 0.9);
+}
+
+/* 终幕遮罩：GameStage 最顶层宣纸色盖满舞台（舞台外 letterbox 同色＝视觉全屏） */
+.st-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+}
+
+.st-veil-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  transform: scale(calc(1 / var(--st-scale, 1)));
+}
+
+.st-veil-title {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: 10px;
+  text-indent: 10px;
+  color: var(--ink);
+}
+
+.st-veil-btn {
+  padding: 10px 34px;
+  font-size: 14px;
+  letter-spacing: 6px;
+  text-indent: 6px;
+}
+
+/* 窄屏 ≤720px（屏幕像素口径）：任务签主行 18px/副行 12px/印 18×18（允许换行）、提示/旁白 16px、
+   方向键块面箭头 44px 热区 56×56、星芒指示件高 56px；百分比位置不变 */
+@media (max-width: 720px) {
+  .st-mission-inner {
+    padding: 8px 14px;
+    max-width: calc(100vw - 48px);
+  }
+
+  .st-mission-seal {
+    width: 18px;
+    height: 18px;
+    font-size: 12px;
+  }
+
+  .st-mission-line {
+    font-size: 18px;
+    white-space: normal; /* 窄屏允许任务签换行 */
+  }
+
+  .st-mission-sub {
+    font-size: 12px;
+    white-space: normal;
+  }
+
+  .st-hint-inner {
+    /* 零尺寸锚点下 width:auto 的 shrink-to-fit available=0 → 会塌成 min-content 窄柱；
+       显式 max-content 取最长行宽，max-width 兜底换行 */
+    width: max-content;
+    max-width: calc(100vw - 96px);
+    /* 58% 锚点右向铺开在窄屏会越舞台右缘，改居中排布保画幅内 */
+    transform: translate(-50%, -50%);
+  }
+
+  .st-hint-text {
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+
+  .st-hint-text span {
+    white-space: normal; /* 允许换行至 3 行 */
+  }
+
+  .st-step {
+    width: 56px;
+    height: 56px;
+  }
+
+  .st-step-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .st-gold-icon {
+    height: 56px;
+  }
+
+  .st-narr-inner {
+    max-width: calc(100vw - 80px);
+  }
+
+  .st-narr-text {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+
+  .st-veil-title {
+    font-size: 20px;
+    letter-spacing: 6px;
+    text-indent: 6px;
+  }
+}
+
+/* —— 文字过场 StoryPrologue（第二十七轮）：宣纸独白四屏 ——
+   整屏 paper 底 z210（高于 .lp 200 与 .st 180），文字居中逐字墨渗；
+   字符全量在 DOM、未显示仅 opacity:0——版面宽度恒定，出字零重排。
+   墨点 .sl-tip 恒在 70vh，holding 呼吸、闲置 8s 变慢；只做 2% 极淡暗角，不铺纸纹。 */
+.sl {
+  position: fixed; inset: 0; z-index: 210;      /* 高于 .lp(200) 与 .st(180) */
+  overflow: hidden; cursor: pointer; user-select: none; outline: none;
+  background: var(--paper);                      /* #F4F1EA */
+  color: var(--ink);
+  font-family: 'WanGu Ming', 'WanGu Serif', 'Songti SC', SimSun, serif;
+}
+/* 2% 极淡暗角（只做深度，不铺纸纹） */
+.sl::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(120% 86% at 50% 46%, rgba(51,48,43,0) 58%, rgba(51,48,43,0.022) 100%),
+    linear-gradient(180deg, rgba(51,48,43,0.014) 0, rgba(51,48,43,0) 14vh),
+    linear-gradient(0deg,   rgba(51,48,43,0.014) 0, rgba(51,48,43,0) 14vh);
+}
+.sl-lines {
+  position: absolute; left: 0; right: 0; top: 33vh;
+  margin: 0 auto; padding: 0 4vw;
+  max-width: min(34em, 86vw);
+  text-align: center;
+  font-size: clamp(19px, 1.45vw, 29px);
+  line-height: 2.05; letter-spacing: 0.07em;
+}
+.sl-line { margin: 0.3em 0; transition: opacity .22s ease-in-out; }
+.sl-ch {
+  display: inline-block;
+  opacity: 0; filter: blur(1.2px); transform: scale(0.985);
+  transition: opacity .14s ease-out, filter .16s ease-out, transform .18s ease-out;
+}
+.sl-ch.is-shown { opacity: 1; filter: blur(0); transform: none; }
+.sl-tip {
+  position: absolute; left: 50%; top: 70vh;
+  width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
+  background: rgba(51,48,43,0.50); opacity: 0;
+  transition: opacity .3s ease-in-out; pointer-events: none;
+}
+.sl-tip.is-on { opacity: 1; animation: sl-breathe 2.4s ease-in-out infinite; }
+.sl-tip.is-on::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%;
+  border: 1px solid rgba(51,48,43,0.16);
+  animation: sl-ripple 2.4s ease-in-out infinite;
+}
+.sl-tip.is-idle, .sl-tip.is-idle::after { animation-duration: 4.8s; }
+@keyframes sl-breathe { 0%,100% { opacity:.55; transform: scale(.86); } 50% { opacity:1; transform: scale(1); } }
+@keyframes sl-ripple  { 0% { transform: scale(.6); opacity:.5; } 70%,100% { transform: scale(3.6); opacity:0; } }
+@media (max-width: 720px) {
+  .sl-lines { top: 31vh; max-width: 92vw; font-size: clamp(17px, 4.2vw, 22px); line-height: 2.0; }
+  .sl-tip { top: 72vh; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-ch { transition: none; filter: none; transform: none; }
+  .sl-tip.is-on, .sl-tip.is-on::after { animation: none; }
+}
+
+/* —— 归卷轻提示（第二十八轮）：从详情页返回时，被进入的朝代纸片一次性淡亮细描边 ——
+   只画在 ::after 伪元素上（opacity 0→0.5→0，1.2s ease-out 后自灭），
+   不碰 .ps-piece--building 既有属性，也不复用 hover 的金色描边（drop-shadow）规则。 */
+.ps-piece--building[data-flash="1"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--piece-theme, var(--ink));
+  opacity: 0;
+  pointer-events: none;
+  animation: ps-flash-ring 1.2s ease-out 1;
+}
+@keyframes ps-flash-ring {
+  0% { opacity: 0; }
+  35% { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-piece--building[data-flash="1"]::after { animation: none; }
+}
+
+/* —— 全文物激活（本轮追加）：手势模式开关 + 占位框泛光，全部新规则，不改既有 .wg-* 属性 —— */
+.wg-gesture-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  font-family: var(--font-serif);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+  background: color-mix(in srgb, var(--paper-raised) 82%, transparent);
+  border: 1px solid var(--hairline);
+  border-radius: var(--site-radius);
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.wg-gesture-toggle:hover { color: var(--ink); border-color: var(--rule); }
+.wg-gesture-toggle:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 3px; }
+.wg-gesture-toggle.is-on { color: var(--theme-color); border-color: var(--theme-color); }
+.wg-gesture-toggle__track {
+  position: relative;
+  width: 26px;
+  height: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper-deep);
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.wg-gesture-toggle__thumb {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.wg-gesture-toggle.is-on .wg-gesture-toggle__track {
+  background: color-mix(in srgb, var(--theme-color) 18%, var(--paper-raised));
+  border-color: var(--theme-color);
+}
+.wg-gesture-toggle.is-on .wg-gesture-toggle__thumb {
+  transform: translateX(12px);
+  background: var(--theme-color);
+}
+
+.wg-model-blank[data-clickable="true"] { position: relative; cursor: pointer; }
+.wg-model-blank[data-clickable="true"]:hover { border-color: var(--theme-color); color: var(--ink-muted); }
+.wg-model-blank[data-clickable="true"]:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 4px; }
+.wg-blank-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(60% 55% at 50% 52%, color-mix(in srgb, var(--theme-color) 22%, transparent), transparent 75%);
+  opacity: 0;
+  animation: wg-blank-glow 1.5s ease-in-out 1;
+}
+.wg-blank-fx--unfold {
+  background: linear-gradient(100deg, transparent 12%, color-mix(in srgb, var(--gold) 30%, transparent) 50%, transparent 88%);
+  animation: wg-blank-unfold 1.4s var(--ease-ink) 1;
+}
+@keyframes wg-blank-glow {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes wg-blank-unfold {
+  0% { opacity: 0; clip-path: inset(0 60% 0 0); }
+  25% { opacity: 1; }
+  100% { opacity: 0; clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wg-blank-fx, .wg-blank-fx--unfold { animation: wg-blank-glow 0.6s linear 1; clip-path: none; }
+  .wg-gesture-toggle__thumb, .wg-gesture-toggle__track { transition: none; }
+}
+
+/* 点击反馈 · 墨环扩散：1px 主题色正圆，半径取 88% 列宽并锁 1:1（原 inset 写法在 384×640 的右列里会拉成竖椭圆）。
+   自画框中心扩到边缘淡出，不遮模型、不起阴影。 */
+.wg-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 88%;
+  max-height: 88%;
+  aspect-ratio: 1;
+  border: 1px solid var(--theme-color);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.35);
+  animation: wg-ring-out 1.2s var(--ease-ink) 1;
+}
+@keyframes wg-ring-out {
+  0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 0; }
+  20%  { opacity: 0.55; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wg-ring { animation: wg-ring-out 0.3s linear 1; }
+}
+@media (max-width: 960px) {
+  .wg-gesture-toggle { top: -2px; right: 0; font-size: 11px; padding: 4px 7px; }
+}
+
+/* 未来页「封卷 · 重开」：极淡文字按钮，两段式确认 */
+.sc-reset {
+  position: absolute;
+  right: 5%;
+  bottom: 2%;
+  z-index: 9999;
+  padding: 6px 10px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0.35;
+  cursor: pointer;
+  transition:
+    opacity calc(300ms * var(--site-motion, 1)) var(--ease-ink),
+    color calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+.sc-reset:hover,
+.sc-reset:focus-visible { opacity: 0.75; }
+.sc-reset[data-armed] { color: var(--cinnabar); opacity: 0.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-reset { transition: none; }
+}
+
+/* —— 独立「阅卷」页 ScrollPage（sp-*）：一整屏宣纸，三行朝代格 —— */
+.sp {
+  --sp-gap-in: clamp(10px, 1.6vw, 32px);
+  --sp-gap-grp: clamp(16px, 2.4vw, 48px);
+  /* 三行同宽：按第二行 8 格算，保证每个朝代的卡片完全一样大 */
+  --sp-cell-w: min(116px, calc((90vw - 12px - 6 * var(--sp-gap-in) - 4 * var(--sp-gap-grp)) / 8));
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  padding: 0 5%;
+  overflow: hidden;
+  background-color: var(--site-bg);
+  background-image:
+    radial-gradient(58% 42% at 50% 44%, rgba(247, 244, 237, 0.7), rgba(247, 244, 237, 0) 72%),
+    radial-gradient(70% 44% at 50% 104%, rgba(110, 103, 92, 0.1), rgba(110, 103, 92, 0) 66%);
+  font-family: var(--font-serif);
+}
+
+.sp-head {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4.5vh 0 0;
+}
+
+/* 「返」字印：结构复制自 .wg-back（八角双框＋四角回纹），独立类名互不牵连 */
+.sp-back {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 0.3s ease-out;
+}
+
+.sp-back svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sp-back-frame { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.sp-back-frame--inner { stroke-width: 0.6; opacity: 0.55; }
+.sp-back-frets { fill: none; stroke: currentColor; stroke-width: 1; opacity: 0.7; }
+.sp-back-glyph {
+  fill: currentColor;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+  text-anchor: middle;
+}
+
+.sp .sp-back:hover,
+.sp .sp-back:focus-visible { opacity: 0.9; color: var(--ink); }
+.sp-back:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 4px; }
+
+.sp-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 14px;
+  text-indent: 14px;
+  color: var(--ink);
+  opacity: 0.55;
+}
+
+.sp-count {
+  font-size: 12px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  color: var(--ink-faint);
+}
+
+.sp-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  /* 短屏（≈1366×768）下 .sp-sheet 高约 707px、舞台只有约 689px：
+     纯 center 会把上溢部分顶到滚动区之外且滚不回来，第一行「夏商周」被裁。
+     flex-start 作兜底，safe center 让放得下时仍居中、放不下时自动降级。 */
+  align-items: flex-start;
+  align-items: safe center;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.sp-stage::-webkit-scrollbar { display: none; }
+
+.sp-sheet { display: flex; flex-direction: column; align-items: center; margin: 0 auto; min-width: 0; }
+.sp-row { display: flex; align-items: flex-end; justify-content: center; gap: var(--sp-gap-grp); padding: 16px 6px; }
+.sp-rule { width: 100%; height: 1px; background: rgba(197, 160, 89, 0.26); }
+
+.sp-group {
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.sp-group-name {
+  font-size: 19px;
+  letter-spacing: 0.16em;
+  text-align: center;
+  color: var(--ink);
+  opacity: 0.35;
+}
+.sp-group-name[data-current] { opacity: 0.6; }
+
+.sp-cells { display: flex; gap: var(--sp-gap-in); }
+
+.sp-cell {
+  position: relative;
+  width: var(--sp-cell-w);
+  aspect-ratio: 3/4;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0;
+  background: rgba(244, 241, 234, 0.5);
+  border: 1px dashed rgba(51, 48, 43, 0.18);
+  border-radius: 0;
+  font-family: var(--font-serif);
+  cursor: default;
+  transition:
+    transform 0.3s ease-out,
+    box-shadow 0.3s ease-out,
+    border-color 0.3s ease-out;
+}
+.sp-cell:disabled { cursor: default; }
+
+.sp-cell-name { font-size: 28px; line-height: 1; color: var(--ink); opacity: 0.3; }
+
+.sp-cell[data-visited] {
+  cursor: pointer;
+  border-style: solid;
+  border-color: rgba(51, 48, 43, 0.14);
+}
+
+.sp-cell[data-visited]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--theme-color);
+  opacity: 0.09;
+  pointer-events: none;
+}
+
+.sp-cell[data-visited] .sp-cell-name { opacity: 0.85; }
+
+.sp .sp-cell[data-visited]:hover,
+.sp .sp-cell[data-visited]:focus-visible {
+  color: var(--ink);
+  border-color: rgba(51, 48, 43, 0.14);
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.55), 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+
+.sp-cell[data-visited]:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 4px; }
+
+/* 朱印：36px 方框描边＋该朝 logo 白描印面 */
+.sp-seal {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--theme-color);
+  transform-origin: center;
+}
+
+.sp-seal svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--theme-color);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sp-seal[data-drop] { animation: sp-seal-drop 0.5s ease-out both; }
+
+@keyframes sp-seal-drop {
+  from { opacity: 0; transform: scale(1.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.sp-date {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 1px;
+  color: var(--ink-faint);
+  opacity: 0;
+  transition: opacity 0.3s ease-out;
+  pointer-events: none;
+}
+.sp-cell:hover .sp-date,
+.sp-cell:focus-visible .sp-date { opacity: 1; }
+
+/* 卷末题跋：11 格全亮才渲染，点「卷成」印重放一次浮现 */
+.sp-colophon {
+  flex: none;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0 6px;
+  animation: sp-colophon-in 0.8s ease-out both;
+}
+
+@keyframes sp-colophon-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.sp-colophon-text {
+  font-size: 13px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0.7;
+}
+
+.sp-done-seal {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--cinnabar);
+  cursor: pointer;
+}
+
+.sp-done-seal svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+
+.sp-done-seal span {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--cinnabar);
+  opacity: 0.85;
+}
+
+.sp .sp-done-seal:hover,
+.sp .sp-done-seal:focus-visible { color: var(--cinnabar); }
+.sp-done-seal:hover svg { opacity: 1; }
+.sp-done-seal:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .sp-row { justify-content: flex-start; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .sp-row::-webkit-scrollbar { display: none; }
+  .sp-cell { width: clamp(72px, 22vw, 96px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-seal[data-drop],
+  .sp-colophon { animation: none; }
+  .sp-cell,
+  .sp-date,
+  .sp-back,
+  .ps-open { transition: none; }
+  .sp .sp-cell[data-visited]:hover,
+  .sp .sp-cell[data-visited]:focus-visible { transform: none; }
+  .ps .ps-open:hover,
+  .fp .ps-open:hover,
+  .ps .ps-open:focus-visible,
+  .fp .ps-open:focus-visible { transform: none; }
+}
+
+/* —— 「阅卷」入口 OpenScrollButton（ps-open）：左下角线描小卷＋墨色二字，不用朱红 —— */
+.ps-open {
+  position: absolute;
+  left: 5%;
+  bottom: 5%;
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 18px 22px;
+  cursor: pointer;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 4px;
+  color: var(--ink);
+  opacity: 0.32;
+  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+}
+
+.ps-open svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.ps .ps-open:hover,
+.fp .ps-open:hover,
+.ps .ps-open:focus-visible,
+.fp .ps-open:focus-visible {
+  color: var(--ink);
+  opacity: 0.78;
+  transform: translateY(-1px);
+}
+
+.ps .ps-open:hover svg,
+.fp .ps-open:hover svg,
+.ps .ps-open:focus-visible svg,
+.fp .ps-open:focus-visible svg { stroke: var(--theme-color); }
+
+.ps-open:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 2px; }
+
+/* —— 朝代纸片矢量剪影卡面（样板：夏商周）：插画垫底、文字压顶，仅 :has(.ps-art) 的卡改版式 —— */
+.ps-piece--building:has(> .ps-art) {
+  padding: 14px 20px 12px;
+  justify-content: flex-start;
+}
+
+.ps-piece--building:has(> .ps-art) .ps-piece-name {
+  position: relative;
+  z-index: 1;
+  margin-top: 0;
+  font-size: 76px;
+  color: var(--piece-theme, var(--ink));
+}
+
+.ps-piece--building:has(> .ps-art) .ps-piece-time {
+  position: relative;
+  z-index: 1;
+  margin-top: 14px;
+}
+
+.ps-piece--building:has(> .ps-art) .ps-piece-cta {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  /* CTA 压在图形区上：宣纸色字晕托起笔画（照 .ps-nav 做法） */
+  text-shadow:
+    0 0 2px var(--site-bg),
+    0 0 6px var(--site-bg),
+    0 0 12px var(--site-bg);
+}
+
+.ps-art {
+  position: absolute;
+  inset: 25% 0 0 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  color: var(--piece-theme, var(--ink-muted));
+  animation: ps-art-reveal 0.9s ease-out 0.35s both;
+}
+
+.ps-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ps-art-far,
+.ps-art-mid,
+.ps-art-near { transition: transform 0.3s ease-out; }
+
+.ps .ps-piece--building:hover .ps-art-far,
+.ps .ps-piece--building:focus-visible .ps-art-far { transform: translateY(-2px); }
+
+.ps .ps-piece--building:hover .ps-art-near,
+.ps .ps-piece--building:focus-visible .ps-art-near { transform: translateY(2px); }
+
+@keyframes ps-art-reveal {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-art { animation: none; clip-path: none; }
+  .ps-art-far,
+  .ps-art-mid,
+  .ps-art-near { transition: none; }
+  .ps .ps-piece--building:hover .ps-art-far,
+  .ps .ps-piece--building:focus-visible .ps-art-far,
+  .ps .ps-piece--building:hover .ps-art-near,
+  .ps .ps-piece--building:focus-visible .ps-art-near { transform: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   第十二卷 · 图样（forge）：入口纸签、独立造物页、阅卷第十二格
+   只新增本节，不改上方任何既有规则。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* —— 长卷末页右下入口：「落笔第十二卷」——22–24px 宋体字距拉开、下面一条细金线、
+   左侧毛边小朱印（略旋转，不要红方框图）、下方小字「以十一朝为材」；不要硬边框 —— */
+.ps .ps-nav--forge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  opacity: 1;
+  text-shadow: none;
+}
+
+.ps-forge-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 4px 11px;
+  background: none;
+  border: 0;
+  transition: transform 0.3s var(--ease);
+}
+
+/* 周围一点墨晕：柔晕藏在字后，悬停显影 */
+.ps-forge-tag::before {
+  content: '';
+  position: absolute;
+  inset: -16px -26px;
+  background: radial-gradient(closest-side, rgba(51, 48, 43, 0.11), rgba(51, 48, 43, 0));
+  opacity: 0;
+  transition: opacity 0.35s var(--ease);
+  pointer-events: none;
+}
+
+/* 细金线：悬停生长（0.55 → 1） */
+.ps-forge-tag::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 2px;
+  height: 1px;
+  background: rgba(197, 160, 89, 0.6);
+  transform: scaleX(0.55);
+  transform-origin: left center;
+  transition: transform 0.35s var(--ease), background-color 0.35s var(--ease);
+}
+
+.ps-forge-seal {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  overflow: visible;
+}
+
+.ps-forge-main {
+  font-size: 27px;
+  letter-spacing: 0.22em;
+  color: var(--ink);
+}
+
+.ps-forge-sub {
+  font-size: 11px;
+  letter-spacing: 4px;
+  text-indent: 4px;
+  color: var(--ink-faint);
+}
+
+/* 悬停：文字上抬 2px、金线生长、墨晕显影 */
+.ps .ps-nav--forge:hover,
+.ps .ps-nav--forge:focus-visible {
+  opacity: 1;
+  color: var(--ink);
+}
+.ps .ps-nav--forge:hover .ps-forge-tag,
+.ps .ps-nav--forge:focus-visible .ps-forge-tag {
+  transform: translateY(-2px);
+}
+.ps .ps-nav--forge:hover .ps-forge-tag::after,
+.ps .ps-nav--forge:focus-visible .ps-forge-tag::after {
+  transform: scaleX(1);
+  background: rgba(197, 160, 89, 0.9);
+}
+.ps .ps-nav--forge:hover .ps-forge-tag::before,
+.ps .ps-nav--forge:focus-visible .ps-forge-tag::before {
+  opacity: 1;
+}
+
+/* —— 独立造物页：整屏站点纸色底，中间一张纸 —— */
+.fg {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  overflow: hidden;
+  background-color: var(--site-bg);
+  background-image:
+    radial-gradient(58% 42% at 50% 44%, rgba(247, 244, 237, 0.7), rgba(247, 244, 237, 0) 72%),
+    radial-gradient(70% 44% at 50% 104%, rgba(110, 103, 92, 0.1), rgba(110, 103, 92, 0) 66%);
+  font-family: var(--font-serif);
+}
+
+/* 纸：桌面 88vw × 82vh（左右约 6vw、上下约 9vh）；不贴边、不圆角，一点纸边淡影 */
+.fg-paper {
+  position: absolute;
+  top: 9vh;
+  bottom: 9vh;
+  left: 6vw;
+  right: 6vw;
+  display: flex;
+  background: var(--paper-raised);
+  border: 1px solid rgba(51, 48, 43, 0.07);
+  border-radius: 0;
+  box-shadow:
+    0 1px 2px rgba(51, 48, 43, 0.05),
+    0 18px 50px rgba(51, 48, 43, 0.09);
+  overflow: hidden;
+}
+
+/* 左半：图样区。空白纸保持干净——不加墨晕、不加底色、不加网格。
+   画框由 ResizeObserver 量出内接 216:270 最大矩形，标注 % 坐标与器身精确对齐 */
+.fg-left {
+  position: relative;
+  flex: 1.08;
+  min-width: 0;
+}
+
+.fg-left-fit {
+  position: absolute;
+  inset: 18px 18px 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fg-art-frame {
+  position: relative;
+  flex: none;
+}
+
+.fg-art-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* 图样纯装饰，绝不抢造物选项的点击 */
+}
+
+.fg-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 右半：内容整体左移 48px（纸的中线不动、左图位置不动）；上部 55% 三栏、15% 留白、下部 30% 释义 */
+.fg-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  padding: 24px 30px 64px 0;
+}
+
+.fg-right-inner {
+  width: 100%;
+  height: 100%;
+  margin-left: -48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.fg-craft {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.fg-craft-top {
+  flex: 0 0 55%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fg-craft-gap { flex: 0 0 15%; }
+
+/* 造物标题：右半顶部左对齐（与形/材/纹三行左边缘对齐），副标同基线接在右侧 */
+.fg-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin-bottom: 36px;
+}
+
+.fg-title {
+  margin: 0;
+  font-size: 31px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.fg-subtitle {
+  font-size: 13.5px;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+}
+
+/* 三行释义：未选完全空白；选中 0.6s 淡入＋4px 上浮（framer），预留两行高度不跳版 */
+.fg-gloss {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fg-gloss-line {
+  position: relative;
+  min-height: 54px; /* 14.5px × 1.8 × 2 行 */
+}
+
+.fg-gloss-text {
+  position: relative;
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.8;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+}
+
+/* 行前 3px 朱点＋6px 空心圈：悬挂在左缘外，释义文字与上方三行左边缘对齐 */
+.fg-gloss-mark {
+  position: absolute;
+  left: -18px;
+  top: 0.9em;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.fg-gloss-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+}
+
+.fg-gloss-ring {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(179, 58, 47, 0.55);
+}
+
+.fg-rows {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(24px, 3.2vh, 32px);
+  width: 100%;
+}
+
+.fg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  width: 100%;
+}
+
+.fg-row-label {
+  flex: none;
+  width: 26px;
+  padding-top: 12px;
+  font-size: 23px;
+  letter-spacing: 2px;
+  color: var(--ink);
+  opacity: 0.6;
+}
+
+.fg-row-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+/* 选项：横向小剪影/色斑/单字图章（不是文字列表），触控目标 ≥44px；不要红框 */
+.fg-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 4px 4px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-serif);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease);
+}
+.fg-chip:hover { transform: translateY(-2px); }
+.fg-chip:active { transform: translateY(0); }
+
+/* 选中态：右上角一枚小红点（不是红方框） */
+.fg-chip[data-on]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+  opacity: 0.9;
+}
+
+.fg-chip-face {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  color: var(--ink);
+  opacity: 0.72;
+  transition: opacity 0.25s var(--ease);
+}
+.fg-chip[data-on] .fg-chip-face { opacity: 1; }
+
+/* 形：48px 小剪影 */
+.fg-silh {
+  display: block;
+  width: 38px;
+  height: 48px;
+}
+
+/* 材：28px 不规则色斑；纹：28px 纹样小样（同一份纹样单元，不是单字图标） */
+.fg-blot,
+.fg-swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+.fg-chip--material .fg-chip-face,
+.fg-chip--pattern .fg-chip-face { height: 32px; }
+
+/* 选项名（20px）：形/材/纹三栏统一 */
+.fg-chip-name {
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 1px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.fg-chip[data-on] .fg-chip-name { color: var(--ink); }
+
+/* 卷尾题跋：一栏，从靠近中缝处起（右栏已整体左移 48px），栏宽约右半 68%，左对齐、右侧留白，不要表单感。
+   每行：小标题（来源/器名/落款，15px 赭石金、字距 0.16em）→ 正文 → 行间 1px 细线分隔（不是装饰长线）。
+   三行全部保留、可改字、不可删行；落印后锁稿只读。 */
+.fg-colophon {
+  width: 68%;
+  min-width: 280px;
+  margin: 0;
+  margin-left: 12px;
+}
+
+.fg-colophon-cap {
+  margin: 0 0 28px;
+  font-size: 23px;
+  letter-spacing: 0.2em;
+  color: var(--ink);
+  opacity: 0.85;
+}
+
+.fg-tiga-head {
+  margin: 0 0 6px;
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  color: #86642e; /* 赭石金：纸底上 ≥4.5:1 */
+}
+
+.fg-tiga-field { display: block; }
+
+.fg-tiga-field input {
+  display: block;
+  width: 100%;
+  padding: 2px 2px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-serif);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  transition: background-color 0.25s var(--ease);
+}
+/* 平时无线（去表单感）：悬停极淡纸影，聚焦才出一线 */
+.fg-tiga-field input:hover { background: rgba(51, 48, 43, 0.035); }
+.fg-tiga-field input:focus { outline: none; box-shadow: 0 1px 0 rgba(197, 160, 89, 0.65); }
+.fg-tiga-field input:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 3px; }
+
+/* 三行正文各按规格定字号：来源 18px 行高 2／器名 27px 单独一行／落款 16px */
+.fg-tiga-row--src .fg-tiga-field input,
+.fg-tiga-row--src .fg-tiga-line { font-size: 18px; line-height: 2; }
+.fg-tiga-row--name .fg-tiga-field input,
+.fg-tiga-row--name .fg-tiga-line { font-size: 27px; line-height: 1.6; }
+.fg-tiga-row--sign .fg-tiga-field input,
+.fg-tiga-row--sign .fg-tiga-line { font-size: 16px; line-height: 1.8; }
+
+.fg-tiga-line {
+  margin: 0;
+  padding: 2px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+/* 两行之间 1px 细线分隔（行距 32–40px：18+1+18） */
+.fg-tiga-sep {
+  height: 1px;
+  margin: 18px 0;
+  background: rgba(51, 48, 43, 0.14);
+}
+
+/* 纸内下角按钮（16px，文字离纸边 28–32px）：宋体无边框；左下纯文字，右下文字＋细线（不要盒子）；
+   就绪（data-ready）从灰变低饱和金 */
+.fg-btn {
+  position: absolute;
+  bottom: 18px;
+  z-index: 5;
+  padding: 12px 14px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  letter-spacing: 4px;
+  color: var(--ink-muted);
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity 0.3s var(--ease-ink), color 0.3s var(--ease-ink);
+}
+.fg-btn--left { left: 16px; }
+.fg-btn--right { right: 16px; padding-bottom: 14px; }
+.fg-btn--right::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 10px;
+  bottom: 8px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.45;
+}
+.fg-btn:hover:not(:disabled),
+.fg-btn:focus-visible:not(:disabled) { opacity: 1; }
+.fg-btn[data-ready] {
+  color: var(--gold);
+  opacity: 0.9;
+}
+.fg-btn[data-ready]::after { opacity: 0.8; }
+.fg-btn[data-ready]:hover,
+.fg-btn[data-ready]:focus-visible { color: var(--gold-bright); opacity: 1; }
+.fg-btn:disabled { opacity: 0.3; cursor: default; }
+
+/* 标注层：进题跋三框自动错峰渐显（framer），小点只做锚点；框无底色、1px 淡墨边、0 圆角、无阴影 */
+.fg-annot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fg-annot-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.fg-annot-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--dot-color, #8c8a82);
+  border-radius: 50%;
+  background: var(--dot-color, #8c8a82);
+  opacity: 0.85;
+}
+
+.fg-annot-box {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px;
+  background: none;
+  border: 1px solid rgba(51, 48, 43, 0.3);
+  border-radius: 0;
+  box-shadow: none;
+}
+/* 三个留白位：形→左、材→右、纹→下，互不重叠、不压器物与款印 */
+.fg-annot-box--shape { left: 0; top: 20%; max-width: 24%; }
+.fg-annot-box--material { right: 0; top: 14%; max-width: 26%; }
+.fg-annot-box--pattern { left: 22%; top: 82%; max-width: 44%; }
+
+.fg-annot-src,
+.fg-annot-note {
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+  color: #8c8a82; /* 未阅灰 */
+}
+.fg-annot-note { opacity: 0.85; }
+.fg-annot-box[data-read] .fg-annot-src,
+.fg-annot-box[data-read] .fg-annot-note { color: #c5a059; } /* 已阅淡金 */
+
+/* 左半右上：四字无框小按钮（14px，仅题跋阶段） */
+.fg-annot-toggle {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 6;
+  padding: 10px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: var(--ink-muted);
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.3s var(--ease-ink);
+}
+.fg-annot-toggle:hover,
+.fg-annot-toggle:focus-visible { opacity: 1; }
+
+/* 屏幕右下、纸外：「合卷」两字 + 细金线，仅锁稿态出现（手机可压一点纸边） */
+.fg-combine {
+  position: fixed;
+  right: 2.6vw;
+  bottom: 2.6vh;
+  z-index: 200;
+  padding: 8px 6px 10px;
+  background: none;
+  border: 0;
+  border-top: 1px solid rgba(197, 160, 89, 0.6);
+  border-radius: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  letter-spacing: 6px;
+  text-indent: 6px;
+  color: var(--gold);
+  cursor: pointer;
+  transition: color 0.3s var(--ease-ink);
+}
+.fg-combine:hover,
+.fg-combine:focus-visible { color: var(--gold-bright); }
+
+/* 手机竖版：纸竖过来，图样在上、选项/题跋在下；左右 2–3vw；右栏不再左移 */
+@media (max-width: 768px) {
+  .fg-paper {
+    top: 2vh;
+    bottom: 2vh;
+    left: 2.5vw;
+    right: 2.5vw;
+    flex-direction: column;
+  }
+  .fg-left {
+    flex: none;
+    height: 42%;
+  }
+  .fg-left-fit { inset: 10px 10px 40px; }
+  .fg-right {
+    flex: 1;
+    min-height: 0;
+    padding: 12px 14px 52px;
+    overflow-y: auto;
+  }
+  .fg-right-inner {
+    margin-left: 0;
+    height: auto;
+    min-height: 100%;
+    justify-content: flex-start;
+  }
+  .fg-craft { height: auto; }
+  .fg-craft-top { flex: none; }
+  .fg-craft-gap { flex: none; height: 18px; }
+  .fg-gloss { flex: none; }
+  .fg-head { flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .fg-title { font-size: 24px; }
+  .fg-subtitle { font-size: 12px; }
+  .fg-rows { gap: 16px; }
+  .fg-row { gap: 10px; }
+  .fg-row-label { width: 22px; font-size: 20px; padding-top: 10px; }
+  .fg-row-chips { justify-content: flex-start; gap: 8px 10px; }
+  .fg-chip { min-width: 44px; }
+  .fg-chip-name { font-size: 15px; }
+  .fg-gloss-line { min-height: 44px; }
+  .fg-gloss-text { font-size: 13px; }
+  .fg-gloss-mark { left: -14px; }
+  .fg-colophon { width: 100%; min-width: 0; margin-left: 0; }
+  .fg-colophon-cap { font-size: 20px; margin-bottom: 20px; }
+  .fg-tiga-row--src .fg-tiga-field input,
+  .fg-tiga-row--src .fg-tiga-line { font-size: 16px; }
+  .fg-tiga-row--name .fg-tiga-field input,
+  .fg-tiga-row--name .fg-tiga-line { font-size: 22px; }
+  .fg-tiga-row--sign .fg-tiga-field input,
+  .fg-tiga-row--sign .fg-tiga-line { font-size: 15px; }
+  .fg-btn { bottom: 10px; font-size: 15px; letter-spacing: 3px; }
+  .fg-btn--left { left: 6px; }
+  .fg-btn--right { right: 6px; }
+  .fg-btn--right::after { left: 6px; right: 4px; bottom: 6px; }
+  .fg-annot-toggle { font-size: 12px; top: 4px; right: 4px; }
+  .fg-annot-box { max-width: 34%; padding: 5px 6px; }
+  .fg-annot-src, .fg-annot-note { font-size: 10px; }
+  .fg-annot-box--pattern { max-width: 56%; }
+  .fg-combine { right: 2vw; bottom: 1.2vh; font-size: 15px; }
+  .ps-forge-main { font-size: 21px; letter-spacing: 0.16em; }
+  .ps-forge-sub { font-size: 10px; letter-spacing: 2px; }
+}
+
+/* 中等桌面：选项名收一档，保证形栏六枚不折行 */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .fg-chip-name { font-size: 17px; }
+  .fg-row-label { font-size: 21px; }
+  .fg-right { padding-right: 22px; }
+  .fg-right-inner { margin-left: -40px; }
+}
+
+/* 减弱动效：forge 全部 CSS 过渡即停（framer 由 MotionConfig reducedMotion 接管） */
+@media (prefers-reduced-motion: reduce) {
+  .ps-forge-tag,
+  .ps-forge-tag::before,
+  .ps-forge-tag::after,
+  .fg-chip,
+  .fg-chip-face,
+  .fg-chip-name,
+  .fg-btn,
+  .fg-annot-toggle,
+  .fg-tiga-field input,
+  .fg-combine,
+  .sp-forge-cell { transition: none; }
+  .fg-chip:hover { transform: none; }
+  .ps .ps-nav--forge:hover .ps-forge-tag,
+  .ps .ps-nav--forge:focus-visible .ps-forge-tag { transform: none; }
+}
+
+/* —— 阅卷第十二格：第三行「未来」组内一格，与十一格同大；
+   格后一圈淡淡墨晕由行布局承接 —— */
+.sp-forge-cell { position: relative; overflow: hidden; z-index: 1; }
+
+/* 未开始：「未定」朱印 + 灰雾，不可点 */
+.sp-forge-fog {
+  position: absolute;
+  inset: 0;
+  background: rgba(140, 138, 130, 0.2);
+  pointer-events: none;
+}
+.sp-forge-undone {
+  position: relative;
+  padding: 7px 5px;
+  border: 1px solid rgba(179, 58, 47, 0.6);
+  writing-mode: vertical-rl;
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: 5px;
+  color: var(--cinnabar);
+  opacity: 0.85;
+}
+
+/* 有草稿：视觉仍「未定」，可点回造物 */
+.sp .sp-forge-cell[data-forge='draft'] { cursor: pointer; }
+.sp .sp-forge-cell[data-forge='draft']:hover,
+.sp .sp-forge-cell[data-forge='draft']:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.55), 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+
+/* 已落印：缩略图 + 两字款印（款印在缩略图内），点击回题跋（只读） */
+.sp .sp-forge-cell[data-forge='sealed'] {
+  cursor: pointer;
+  border-style: solid;
+  border-color: rgba(51, 48, 43, 0.14);
+  background: rgba(244, 241, 234, 0.66);
+}
+.sp .sp-forge-cell[data-forge='sealed']:hover,
+.sp .sp-forge-cell[data-forge='sealed']:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.55), 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+.sp-forge-cell:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 4px; }
+
+.sp-forge-thumb {
+  position: absolute;
+  inset: 4px;
+  display: block;
+}
+.sp-forge-thumb .fg-art { width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp .sp-forge-cell[data-forge='draft']:hover,
+  .sp .sp-forge-cell[data-forge='draft']:focus-visible,
+  .sp .sp-forge-cell[data-forge='sealed']:hover,
+  .sp .sp-forge-cell[data-forge='sealed']:focus-visible { transform: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   朝代卡面 v5：接入即梦出图（大卡 11 张 / 小物件 10 张）
+   只新增本节，不改上方任何既有规则（尤其 .ps-art 与 .ps-piece--building）。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* 大卡插画：3:4 图按宽度拉满、底边对齐；顶部 25% 由 .ps-art 的 overflow 裁掉 */
+.ps-art-img {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  transition: transform calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+/* 悬停时比纸片自身多走 2px，保留原来 near/far 那点"纸张分层"的呼吸感 */
+.ps .ps-piece--building:hover .ps-art-img,
+.ps .ps-piece--building:focus-visible .ps-art-img {
+  transform: translateY(-2px);
+}
+
+/* 小物件：物件居右、底边略沉；名签与朱印固定在左侧 */
+.ps-piece--artifact {
+  padding: 0;
+}
+
+.ps-artifact-img {
+  position: absolute;
+  right: 2%;
+  bottom: 0;
+  height: 92%;
+  width: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ps-piece--artifact .ps-art-name {
+  position: absolute;
+  left: 12%;
+  top: 12%;
+  z-index: 1;
+}
+
+.ps-piece--artifact .ps-art-seal {
+  position: absolute;
+  left: 12%;
+  bottom: 14%;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-art-img { transition: none; }
+  .ps .ps-piece--building:hover .ps-art-img,
+  .ps .ps-piece--building:focus-visible .ps-art-img { transform: none; }
+}
+
+/* —— 音效与沉浸（第一轮）：全局静音按钮 + 顶部元素安全边距 —— */
+/* 右上角固定 40×40，极淡「声」字（宋体、纸色/墨色语汇）；静音态加一道斜线。
+   z-index 高于所有页面容器；事件在 App.tsx 里 stopPropagation，不触发页面级监听。 */
+.wg-audio-toggle {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 10000;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--site-radius);
+  background: none;
+  cursor: pointer;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--ink);
+  opacity: 0.26;
+  transition: opacity var(--dur) var(--ease);
+}
+.wg-audio-toggle:hover { opacity: 0.6; }
+.wg-audio-toggle:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 2px; opacity: 0.6; }
+.wg-audio-toggle.is-muted { opacity: 0.16; }
+.wg-audio-toggle.is-muted::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: 50%;
+  height: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+/* 与静音按钮留 12px 安全边距：阅卷计数左移、展馆手势开关下移 8px */
+.sp-count { margin-right: 56px; }
+.wg-gesture-toggle { top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .wg-audio-toggle { transition: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   新轮次 · 朝代选择页字号放大 + 阅卷签条 + 喇叭图标
+   仅追加覆盖，上方既有规则不改。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* —— 1. 字号：卡面朝代大字「夏/商/周」(76px) 保持不动，其余全部 +30%~40% —— */
+.ps-piece-time { font-size: 16px; letter-spacing: 1px; }
+.ps-piece-cta { font-size: 15px; letter-spacing: 3px; }
+.ps-art-name { font-size: 32px; letter-spacing: 5px; }
+.ps-phase { top: calc(5% + 12px); font-size: 19px; letter-spacing: 7px; }
+.ps-nav { padding: 20px 24px; font-size: 17px; opacity: 0.5; }
+.ps .ps-nav:hover,
+.ps .ps-nav:focus-visible { opacity: 0.85; }
+.ps-nav:active { opacity: 0.62; }
+.ps-forge-main { font-size: 32px; }
+.ps-forge-sub { font-size: 14px; letter-spacing: 4px; }
+
+/* —— 2. 阅卷入口：金线双框 + 四角云纹的宣纸签条（152×56，仍在左下 5%/5%） ——
+   四角云纹与双金线全部画在一张 152×56 的 SVG 里，随 background-size:100% 100% 拉伸；
+   不新增 DOM 子元素，不写 border。 */
+.ps-open {
+  width: 152px;
+  height: 56px;
+  padding: 0;
+  gap: 10px;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background-color: rgba(250, 247, 240, 0.72);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 152 56'%3E%3Cdefs%3E%3Cg id='k'%3E%3Cpath d='M12 24c0-6.6 5.4-12 12-12' fill='none' stroke='%23c5a059' stroke-opacity='.62' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M12 30c0-9.9 8.1-18 18-18' fill='none' stroke='%23c5a059' stroke-opacity='.32' stroke-width='1' stroke-linecap='round'/%3E%3C/g%3E%3C/defs%3E%3Crect x='.5' y='.5' width='151' height='55' fill='none' stroke='%23c5a059' stroke-opacity='.5'/%3E%3Crect x='5.5' y='5.5' width='141' height='45' fill='none' stroke='%23c5a059' stroke-opacity='.24'/%3E%3Cuse href='%23k'/%3E%3Cuse href='%23k' transform='translate(152 0) scale(-1 1)'/%3E%3Cuse href='%23k' transform='translate(0 56) scale(1 -1)'/%3E%3Cuse href='%23k' transform='translate(152 56) scale(-1 -1)'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  font-size: 18px;
+  color: rgba(51, 48, 43, 0.88);
+  opacity: 1;
+  transition:
+    transform 0.3s var(--ease-ink),
+    filter 0.3s var(--ease-ink),
+    color 0.3s var(--ease-ink);
+}
+.ps-open svg { width: 24px; height: 24px; stroke-width: 1.1; stroke: rgba(197, 160, 89, 0.85); }
+.ps-open span { letter-spacing: 5px; margin-right: -5px; }
+
+.ps .ps-open:hover,
+.fp .ps-open:hover,
+.ps .ps-open:focus-visible,
+.fp .ps-open:focus-visible {
+  color: var(--ink);
+  opacity: 1;
+  transform: translateY(-1px);
+  filter: drop-shadow(0 0 10px rgba(197, 160, 89, 0.28));
+}
+.ps .ps-open:hover svg,
+.fp .ps-open:hover svg,
+.ps .ps-open:focus-visible svg,
+.fp .ps-open:focus-visible svg { stroke: var(--theme-color); }
+.ps-open:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 3px; }
+
+/* —— 3. 右上角声音开关（第四十二轮）：去掉圆底/边框/圆角/背景，只留 34px 喇叭字形——
+   喇叭体实心亮金 #F0D49A＋#8C7A46 1px 描边，两道声波 #8C7A46 1.6px；热区仍 44×44；
+   静音态整体 0.55 透明＋图标内斜杠，hover 提到 1 —— */
+.wg-audio-toggle {
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  opacity: 1;
+  transition: opacity 0.3s var(--ease-ink);
+}
+.wg-audio-icon { display: block; width: 34px; height: 34px; overflow: visible; }
+.wg-audio-icon .wg-audio-body {
+  fill: #f0d49a;
+  stroke: #8c7a46;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.wg-audio-icon .wg-audio-wave {
+  fill: none;
+  stroke: #8c7a46;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.wg-audio-icon .wg-audio-slash {
+  fill: none;
+  stroke: #8c7a46;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-ink);
+}
+.wg-audio-toggle.is-muted { opacity: 0.55; }
+.wg-audio-toggle.is-muted .wg-audio-wave { opacity: 0; }
+.wg-audio-toggle.is-muted .wg-audio-slash { opacity: 1; }
+.wg-audio-toggle.is-muted::after { display: none; } /* 旧的斜线伪元素退役，改由图标内斜杠表达 */
+.wg-audio-toggle:hover { opacity: 1; }
+.wg-audio-toggle:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 2px; opacity: 1; }
+
+/* —— 4. 窄屏：字号同样放大（用更小的档），原先隐藏的三项保持隐藏 —— */
+@media (max-width: 480px) {
+  .ps-phase { font-size: 16px; letter-spacing: 5px; }
+  .ps-nav { padding: 16px 18px; font-size: 15px; }
+  .ps-forge-main { font-size: 25px; }
+  .ps-forge-sub { font-size: 12px; }
+  .ps-open { width: 128px; height: 48px; font-size: 16px; gap: 8px; }
+  .ps-open svg { width: 22px; height: 22px; }
+  .ps-open span { letter-spacing: 4px; margin-right: -4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-open, .ps-open svg, .wg-audio-toggle, .wg-audio-icon .wg-audio-slash { transition: none; }
+  .ps .ps-open:hover, .fp .ps-open:hover,
+  .ps .ps-open:focus-visible, .fp .ps-open:focus-visible { transform: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   朝代卡面 v5 · 背景卡：接入即梦出图（阶段背景 10 张，左山右云）
+   只新增本节，不改上方任何既有规则（尤其 .ps-art 与 .ps-piece--building）。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* 背景卡：卸掉虚线占位框，纸面与其它纸片同一套；底图铺满整卡（自带 ≤55% 透明度） */
+.ps-piece--background {
+  padding: 0;
+  background: linear-gradient(180deg, #faf7f0 0%, #ece5d7 100%);
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15));
+}
+
+.ps-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ————————————————————————————————————————————————————————
+   第四十三轮 · 首次新手引导 ＋ 反馈纸签 ＋ 过场末页 ＋ 进度计数
+   层级契约：.ps-nav 9999 < 压暗/锁定层 10000 < 金框/提示框/跳过 10001 < 已解锁 Toast/反馈纸签 10002
+   全部只追加，不改上方既有规则（除 :root 的 --site-font 字体栈）
+   ———————————————————————————————————————————————————————— */
+
+/* —— 引导 · 压暗与锁定 —— */
+.wg-guide-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none; /* 视觉羽化层不接事件 */
+}
+
+.wg-guide-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: transparent;
+  pointer-events: auto; /* 透明锁定层：洞内可点、洞外拦截（clip-path evenodd 挖洞） */
+}
+
+.wg-guide-lock--full { cursor: pointer; }
+
+/* —— 引导 · 目标金框：2px 实线金 ＋ 外圈 1px 深色线，不做虚角括号 —— */
+.wg-guide-frame {
+  position: fixed;
+  z-index: 10001;
+  pointer-events: none;
+  border: 2px solid #d8b871;
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(24, 21, 17, 0.55);
+}
+
+/* —— 引导 · 提示框：宣纸底＋2px 金边＋硬投影，禁止模糊光晕 —— */
+.wg-guide-panel {
+  position: fixed;
+  z-index: 10001;
+  pointer-events: none;
+  max-width: min(78vw, 420px);
+  padding: 16px 22px 14px;
+  font-family: var(--font-serif);
+  text-align: center;
+  background: #f7f3e8;
+  border: 2px solid #c5a059;
+  border-radius: 2px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+}
+
+.wg-guide-main {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.5;
+  letter-spacing: 2px;
+  color: #b33a2f;
+}
+
+.wg-guide-sub {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: 1px;
+  color: #33302b;
+}
+
+.wg-guide-cont {
+  margin: 10px 0 0;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #8c7a46;
+}
+
+/* 纸色小尾巴：旋转 45° 小方块，露在面板外的两边带 1px 金线 */
+.wg-guide-tail {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: #f7f3e8;
+}
+
+.wg-guide-tail--bottom {
+  bottom: -7px;
+  transform: translateX(-50%) rotate(45deg);
+  border-bottom: 1px solid #c5a059;
+  border-left: 1px solid #c5a059;
+}
+
+.wg-guide-tail--top {
+  top: -7px;
+  transform: translateX(-50%) rotate(45deg);
+  border-top: 1px solid #c5a059;
+  border-right: 1px solid #c5a059;
+}
+
+.wg-guide-tail--right {
+  right: -7px;
+  transform: translateY(-50%) rotate(45deg);
+  border-right: 1px solid #c5a059;
+  border-bottom: 1px solid #c5a059;
+}
+
+.wg-guide-tail--left {
+  left: -7px;
+  transform: translateY(-50%) rotate(45deg);
+  border-left: 1px solid #c5a059;
+  border-top: 1px solid #c5a059;
+}
+
+/* —— 引导 · 跳过：右上角无框无底金字，避开音频开关/手势开关/阶段题签 —— */
+.wg-guide-skip {
+  position: fixed;
+  top: 14px;
+  right: 110px;
+  z-index: 10001;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  letter-spacing: 2px;
+  color: #d8b871;
+  cursor: pointer;
+}
+
+.wg-guide-skip:hover { color: #c5a059; }
+.wg-guide-skip:focus-visible { outline: 1px solid var(--cinnabar); outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .wg-guide-skip { top: 54px; right: 90px; }
+  .wg-guide-panel { max-width: min(72vw, 320px); padding: 12px 16px 10px; }
+  .wg-guide-main { font-size: 19px; }
+  .wg-guide-sub { font-size: 14px; }
+}
+
+/* —— 反馈纸签：小标文物名（朱砂）＋1px 金线＋正文（墨色 24px/1.8）＋顶部 2px 朱砂短线 —— */
+.wg-feedback {
+  position: fixed;
+  left: 50%;
+  bottom: 12vh;
+  transform: translateX(-50%);
+  z-index: 10002;
+  width: max-content;
+  max-width: min(860px, 90vw);
+  padding: 20px 34px 22px;
+  font-family: var(--font-serif);
+  background: #f7f3e8;
+  border: 1px solid #c5a059;
+  border-radius: 2px; /* 直角/2px 圆角、硬边框，禁止高斯模糊光晕 */
+  animation: wg-feedback-in calc(200ms * var(--site-motion, 1)) ease-out;
+}
+
+.wg-feedback-rule {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56px;
+  height: 2px;
+  background: #b33a2f;
+}
+
+.wg-feedback-name {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-align: center;
+  color: #b33a2f;
+}
+
+.wg-feedback-line {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin: 12px 0 14px;
+  background: #c5a059;
+}
+
+.wg-feedback-text {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.8;
+  letter-spacing: 1px;
+  color: #33302b;
+}
+
+@keyframes wg-feedback-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@media (max-width: 720px) {
+  .wg-feedback { bottom: 10vh; padding: 14px 18px 16px; }
+  .wg-feedback-text { font-size: 18px; }
+}
+
+/* —— 已解锁 Toast 压在引导遮罩之上（与提示框可同屏） —— */
+.wg-toast--above-guide { z-index: 10002; }
+
+/* —— 画卷过场末页：标题两行 28px/字距 3px/行高 1.9；按钮改纯文字（保留 .st-veil-btn 兼容旧脚本） —— */
+.st-veil { cursor: pointer; }
+
+.st-veil-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(720px, 88vw);
+  font-family: var(--font-serif);
+  font-size: 28px;
+  letter-spacing: 3px;
+  text-indent: 3px;
+  line-height: 1.9;
+  text-align: center;
+}
+
+.st-veil-btn {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-indent: 2px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .st-veil-title { font-size: 21px; letter-spacing: 2px; text-indent: 2px; }
+}
+
+/* —— 阅卷页计数：顶部「已阅 N/十一」下挂「已收集 N/44」；每朝格右下角 X/4 —— */
+.sp-count {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.7;
+}
+
+.sp-collect {
+  font-size: 12px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  color: var(--ink-faint);
+}
+
+.sp-cell-count {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--ink-faint);
+  opacity: 0.8;
+}
+
+/* —— 减弱动效：引导与纸签直接呈现，不做位移/呼吸 —— */
+@media (prefers-reduced-motion: reduce) {
+  .wg-guide-panel,
+  .wg-guide-frame,
+  .wg-guide-dim,
+  .wg-guide-lock { transition: none; animation: none; }
+  .wg-feedback { animation: none; }
+}

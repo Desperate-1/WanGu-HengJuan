@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第十五轮补完 · 空间布局镜像校验台（背景预留框 / 前景文物 / 散置坐标）</title>
+<style>
+/* ===== 令牌：逐字复制 src/index.css :root（子集足以覆盖 .ps 段全部引用） ===== */
+:root {
+  color-scheme: light;
+  --site-bg: #f4f1ea;
+  --site-fg: #33302b;
+  --site-accent: #b33a2f;
+  --site-on-accent: #f5f2ea;
+  --site-surface: #f7f4ed;
+  --site-muted: #6e675c;
+  --site-border: #a89f91;
+  --site-font: "Songti SC", SimSun, "Times New Roman", serif;
+  --site-radius: 2px;
+  --site-space: 1;
+  --site-type: 1;
+  --site-motion: 1;
+  --paper: var(--site-bg);
+  --paper-raised: var(--site-surface);
+  --paper-deep: #e7e2d6;
+  --ink: var(--site-fg);
+  --ink-muted: var(--site-muted);
+  --ink-faint: #8c8578;
+  --hairline: var(--site-border);
+  --rule: #a89f91;
+  --cinnabar: var(--site-accent);
+  --on-cinnabar: var(--site-on-accent);
+  --cinnabar-wash: rgba(179, 58, 47, 0.08);
+  --spot: #8c7a46;
+  --gold: #c5a059;
+  --gold-bright: #d8b871;
+  --gold-faint: rgba(197, 160, 89, 0.34);
+  --theme-color: var(--spot);
+  --ease-ink: cubic-bezier(0.4, 0, 0.2, 1);
+  --label-bg: #fcfaf4;
+  --silk: #e3d1b8;
+  --font-serif: var(--site-font);
+  --measure: 1360px;
+  --app-pad: clamp(24px, 4vw, 64px);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur: calc(240ms * var(--site-motion, 1));
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background-color: var(--paper); }
+body { margin: 0; }
+button { font: inherit; }
+
+/* ===== .ps 段：逐字复制 src/index.css 第 963–1402 行 ===== */
+/* —— 朝代选择页 EraSelector（第十五轮）：2D 梯形卷轴底座 · 纸雕沙盘 ——
+   摄像机正前方微微俯视：左上方（远）小、右下方（近）大；光源正上方、微微偏左。
+   全场景纯 2D：无 perspective / rotateX / rotateY / preserve-3d，纸片不做 skew/rotate 扭曲。
+   · .ps        无透视；页面底光与底盘同向渐变，画面角落不露虚空。
+   · .ps-desk   2D 梯形卷轴底座：120vw × 80vh 绝对居中，
+                clip-path: polygon(5% 10%, 95% 30%, 100% 95%, 0% 80%) 裁出左高右低、
+                向右下延伸的梯形纸面；宣纸色 #F4F1EA + 微弱左暗右亮渐变；
+                不加 drop-shadow / box-shadow，直接贴合背景，不产生悬浮错觉。
+   · .ps-stage  纯 2D 舞台（全屏左右各留 5%）。
+   · .ps-slot   left/bottom/z 定值（bottom 由 data.ts 从任务书 top 锚点 calc 换算），
+                transform 只 scale(景深)，origin bottom left——底脚锚定、左上角恒落任务坐标。
+   · .ps-piece  framer 只动画 opacity/y；无边框无圆角，三层 drop-shadow 顺未来 PNG 的不规则
+                边缘产生真实厚度：左上白硬边=高光、右下黑硬边=纸张切面、右下大模糊影=长投影；
+                hover 金色描边光晕。
+   景深坐标取 data/scene/data.ts（任务书定值，三朝互遮/两朝错落）；内容与主题色仍同源 phases.ts 与 eras.ts。 */
+
+.ps {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  overflow: hidden;
+  /* 窄屏/矮屏整纸收小倍率：乘进 slot 的 scale，也乘进 data.ts bottom 的 calc 补偿，任务书坐标一字不改 */
+  --ps-piece-scale: 1;
+  background-color: var(--site-bg);
+  background-image: linear-gradient(135deg, #f4f1ea 0%, #eae5d9 100%);
+  user-select: none;
+  outline: none;
+}
+
+.ps:focus-visible {
+  outline: 1px solid var(--cinnabar);
+  outline-offset: -14px;
+}
+
+/* 氛围底：drifting 墨雾浮在底盘之上、纸片之下（纯装饰叶子），不压扁空间 */
+.ps-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ps-mist {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(46px);
+  mix-blend-mode: multiply;
+}
+
+.ps-mist--a {
+  width: 62vw;
+  height: 62vw;
+  left: -12vw;
+  top: -16vw;
+  background: radial-gradient(circle, rgba(110, 103, 92, 0.12), rgba(110, 103, 92, 0) 70%);
+  animation: ps-drift-a 28s var(--ease-ink) infinite alternate;
+}
+
+.ps-mist--b {
+  width: 56vw;
+  height: 56vw;
+  right: -14vw;
+  bottom: -20vw;
+  background: radial-gradient(circle, rgba(140, 122, 70, 0.12), rgba(140, 122, 70, 0) 70%);
+  animation: ps-drift-b 34s var(--ease-ink) infinite alternate;
+}
+
+@keyframes ps-drift-a {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(6vw, 4vh) scale(1.14); }
+}
+
+@keyframes ps-drift-b {
+  from { transform: translate(0, 0) scale(1.06); }
+  to { transform: translate(-5vw, -3vh) scale(1); }
+}
+
+/* 纸纹颗粒：极淡的纵横帘纹叠在整屏，纯装饰叶子 */
+.ps-grain {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(168, 159, 145, 0.035) 0 1px, rgba(168, 159, 145, 0) 1px 3px),
+    repeating-linear-gradient(90deg, rgba(168, 159, 145, 0.03) 0 1px, rgba(168, 159, 145, 0) 1px 4px);
+  pointer-events: none;
+}
+
+/* 卷轴底座：2D 梯形宣纸，120vw × 80vh 绝对居中。
+   clip-path 强制裁出左高右低、向右下角延伸的梯形纸面（任务书定值多边形）；
+   宣纸色 #F4F1EA 上叠微弱左暗右亮渐变与极淡帘纹。
+   铁律：不加 drop-shadow / box-shadow / border——底座直接贴合背景，不悬浮；
+   纸片的厚度与投影全部由 .ps-piece 自己的多层 drop-shadow 兑现。
+   纯叶子节点，framer 只淡入 opacity（组件 DESK 0.9s），几何恒定 */
+.ps-desk {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  width: 120vw;
+  height: 80vh;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(5% 10%, 95% 30%, 100% 95%, 0% 80%);
+  background-color: #f4f1ea;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(168, 159, 145, 0.05) 0 1px, rgba(168, 159, 145, 0) 1px 7px),
+    linear-gradient(90deg, #ebe6da 0%, #f4f1ea 48%, #f9f6ef 100%);
+  pointer-events: none;
+}
+
+/* 2D 舞台：纯 2D，无 transform——纵深完全靠 scale 近大远小 + z-index 遮挡。
+   左右 5% 留白防纸片贴屏边 */
+.ps-stage {
+  position: absolute;
+  inset: 0 5%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 阶段层：AnimatePresence 按 phaseId 整层换。只负责错峰编排（staggerChildren），
+   自身不带 transform/opacity，层序由 slot 的 z-index 决定 */
+.ps-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 纸片插槽：left/bottom/z-index 由组件按 data.ts 定值写。bottom 是任务书 top 锚点的 calc
+   换算（含 --ps-piece-scale 补偿），配合 origin bottom left 的纯 scale，纸片视觉左上角
+   恒落任务坐标。铁律：只写 scale，绝不写 skew/rotate/rotateX——纸片是方正卡纸，不做任何扭曲。
+   framer 的内联 transform 只落在内层 .ps-piece，抢不到这一层的姿态（两层 transform 分属两层元素） */
+.ps-slot {
+  position: absolute;
+  transform: scale(calc(var(--slot-scale, 1) * var(--ps-piece-scale, 1)));
+  transform-origin: 0 100%;
+  pointer-events: none;
+}
+
+/* 纸片本体：framer 只动画 opacity/y（入场 y30→0、退场 y→20），姿态恒定在 slot。
+   真实纸雕铁律：绝不写 border 与 border-radius，也不画假椭圆——纸张厚度与光影全交给
+   三层 drop-shadow，顺着未来透明底 PNG 的不规则边缘自动贴合：
+   ① -1.5px -1.5px 白硬边 = 左上受光高光厚度；② 2px 2px 黑硬边 = 右下纸张切面厚度；
+   ③ 15px 20px 10px 大模糊影 = 左上光源投在底面上的长投影。
+   filter 落在纸片本体：背景不透明时剪影即整张纸，换 PNG 后阴影随轮廓走 */
+.ps-piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
+  font-family: var(--font-serif);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* 建筑大纸片：整块即按钮。--piece-theme 由组件注入该朝 themeColor。
+   纸面不透明渐变（近处受光略亮），任务书三层厚度影 + 第四层透明金晕预留位，
+   hover 时金晕原位渐显，filter 链等长插值不跳变 */
+.ps-piece--building {
+  padding: 24px 20px 118px;
+  background: linear-gradient(180deg, #faf7f0 0%, #ece5d7 100%);
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15))
+    drop-shadow(0 0 0 rgba(212, 175, 55, 0));
+  transition: filter calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+/* 朝代白描 logo（eras.ts 的 path）：占位画芯，主题色细线 */
+.ps-piece-logo {
+  width: 120px;
+  height: 120px;
+  margin-bottom: auto;
+  color: var(--piece-theme, var(--ink-muted));
+  opacity: 0.9;
+}
+
+.ps-piece-logo svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ps-piece-name {
+  margin-top: 16px;
+  font-size: 64px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--ink);
+  transition: color calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+.ps-piece-time {
+  margin-top: 10px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--ink-faint);
+}
+
+/* 「点击入卷」只在 hover/focus 浮现：平时是干净的纸片，靠近才给出行动提示 */
+.ps-piece-cta {
+  margin-top: 12px;
+  font-size: 11px;
+  letter-spacing: 4px;
+  text-indent: 4px;
+  color: var(--piece-theme, var(--ink-muted));
+  opacity: 0;
+  transition: opacity calc(300ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+/* 悬停梦幻金色描边（保留原交互）：任务书三层影不动，第四层金晕 0 0 15px 渐显，0.3s；
+   上浮 y-8 / scale1.02 仍由 framer whileHover 兑现。选择器带 .ps 压过全局 button:hover 的朱砂 */
+.ps .ps-piece--building:hover,
+.ps .ps-piece--building:focus-visible {
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15))
+    drop-shadow(0 0 15px rgba(212, 175, 55, 0.4));
+}
+
+.ps .ps-piece--building:hover .ps-piece-name,
+.ps .ps-piece--building:focus-visible .ps-piece-name {
+  color: var(--piece-theme, var(--ink));
+}
+
+.ps .ps-piece--building:hover .ps-piece-cta,
+.ps .ps-piece--building:focus-visible .ps-piece-cta {
+  opacity: 1;
+}
+
+.ps-piece--building:focus-visible {
+  outline: 1px solid var(--cinnabar);
+  outline-offset: 5px;
+}
+
+/* 文物小纸片：纯装饰，竖排名签 + 一枚朱印，不接事件；
+   z 可大于建筑（青铜爵挡夏底部、后母戊鼎压商角），形成物理遮挡。
+   同样无边框无圆角，纸面不透明，任务书三层厚度影与建筑同光源同口径 */
+.ps-piece--artifact {
+  justify-content: center;
+  gap: 16px;
+  padding: 30px 16px 70px;
+  background: linear-gradient(180deg, #f7f4ed 0%, #ede7da 100%);
+  border: 0;
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15));
+}
+
+.ps-art-name {
+  writing-mode: vertical-rl;
+  font-size: 26px;
+  letter-spacing: 6px;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
+/* 朱印：方章本色，不做 rotate 扭曲 */
+.ps-art-seal {
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(179, 58, 47, 0.5);
+  background: rgba(179, 58, 47, 0.08);
+}
+
+/* 主角立牌：姿态与所有纸片共用 .ps-slot（纯 scale 0.6），认人靠朱砂名签。
+   无边框无圆角，任务书三层厚度影同光源；不是 motion 元素：挂载时一次性 1.2s 淡入（纯 CSS），
+   永不参与任何退场，跨阶段常驻 */
+.ps-piece--hero {
+  gap: 10px;
+  padding: 26px 20px 104px;
+  background: linear-gradient(180deg, #f2eee4 0%, #e6e0d2 100%);
+  border: 0;
+  filter:
+    drop-shadow(-1.5px -1.5px 0px rgba(255, 255, 255, 0.8))
+    drop-shadow(2px 2px 0px rgba(0, 0, 0, 0.15))
+    drop-shadow(15px 20px 10px rgba(0, 0, 0, 0.15));
+  animation: ps-hero-in 1.2s ease-out both;
+}
+
+@keyframes ps-hero-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ps-hero-figure {
+  width: 150px;
+  height: 250px;
+  margin-bottom: auto;
+  fill: var(--ink);
+  opacity: 0.78;
+}
+
+.ps-hero-tag {
+  font-size: 18px;
+  letter-spacing: 8px;
+  text-indent: 8px;
+  color: rgba(179, 58, 47, 0.8);
+}
+
+/* 真图到位后的唯一接入点：占位块换成 <img className="ps-img" src={item.img}>，
+   100% + contain + 底边对齐，透明底素材不拉伸 */
+.ps-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  pointer-events: none;
+}
+
+/* 退场遮罩：宣纸色淡入盖住整屏（叶子节点 opacity），根节点 opacity 恒为 1，沙盘构图不被压扁 */
+.ps-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: var(--site-bg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 当前阶段题签：卷首竖排，极淡，非交互，给一眼方位 */
+.ps-phase {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  z-index: 40;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  letter-spacing: 6px;
+  writing-mode: vertical-rl;
+  color: var(--ink);
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* UI 绝对隔离：翻页按钮在梯形底座与纸片舞台之外（.ps 直接子级），z-index 9999，永不被遮挡。
+   上一阶段固定 top:5% left:5%，下一页固定 bottom:5% right:5%；
+   默认 opacity 0.3，hover/focus 0.8 并吃当前阶段主题色，宋体无边框。
+   padding 撑出宽大隐形热区；选择器带 .ps 压过全局 button:hover 的朱砂（0,3,0 > 0,2,1） */
+.ps-nav {
+  position: absolute;
+  z-index: 9999;
+  padding: 18px 22px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  letter-spacing: 4px;
+  white-space: nowrap;
+  color: var(--ink);
+  opacity: 0.3;
+  cursor: pointer;
+  /* 前景纸片可能伸到按钮脚下：宣纸色字晕把笔画从纸面/投影上托起，不加底块不破坏无边框语汇 */
+  text-shadow:
+    0 0 2px var(--site-bg),
+    0 0 6px var(--site-bg),
+    0 0 12px var(--site-bg);
+  transition:
+    opacity calc(600ms * var(--site-motion, 1)) var(--ease-ink),
+    color calc(600ms * var(--site-motion, 1)) var(--ease-ink);
+}
+
+.ps-nav--prev { top: 5%; left: 5%; }
+.ps-nav--next { bottom: 5%; right: 5%; }
+
+.ps .ps-nav:hover,
+.ps .ps-nav:focus-visible {
+  opacity: 0.8;
+  color: var(--theme-color);
+  border-color: transparent;
+}
+
+.ps-nav:active { opacity: 0.55; }
+
+/* 响应式：只整纸收小（--ps-piece-scale 同时乘进 slot 的 scale 与 bottom 的 calc 补偿），
+   任务书坐标一字不改。前景「周」允许少量出画（前景取景），但题签恒在屏内、整块可点 */
+@media (max-width: 1280px) {
+  .ps { --ps-piece-scale: 0.85; }
+}
+
+@media (max-width: 900px) {
+  .ps { --ps-piece-scale: 0.62; }
+}
+
+@media (max-width: 480px) {
+  .ps { --ps-piece-scale: 0.38; }
+  .ps-piece-time,
+  .ps-piece-cta,
+  .ps-hero-tag,
+  .ps-art-name { display: none; }
+  .ps-phase { font-size: 12px; letter-spacing: 4px; }
+}
+
+/* 矮横屏：整纸收小，保证前景「周」的题签不出下缘（top 锚定恒定，纸高随倍率收小） */
+@media (max-height: 700px) and (min-width: 901px) {
+  .ps { --ps-piece-scale: 0.75; }
+}
+
+@media (max-height: 560px) and (min-width: 901px) {
+  .ps { --ps-piece-scale: 0.55; }
+}
+
+@media (max-height: 480px) {
+  .ps { --ps-piece-scale: 0.34; }
+  .ps-piece-time,
+  .ps-piece-cta,
+  .ps-hero-tag,
+  .ps-art-name { display: none; }
+}
+
+/* 减弱动效：墨雾停漂移、主角不淡入、过渡即时；
+   纸片入场/退场由组件 useReducedMotion 直接呈现（无位移） */
+@media (prefers-reduced-motion: reduce) {
+  .ps-mist { animation: none; }
+  .ps-piece--hero { animation: none; }
+  .ps-piece,
+  .ps-piece--building,
+  .ps-piece-name,
+  .ps-piece-cta,
+  .ps-nav { transition: none; }
+}
+</style>
+<style id="narrow-override"></style>
+</head>
+<body>
+<script>
+'use strict';
+/* ===== 校验口径（应用内浏览器面板隐藏 → 视口 0×0，与第十二轮同款处境） =====
+   固定框法：把 .ps 显式渲染为 W×H 的 fixed 框（保持 fixed + overflow:hidden 的真实包含关系），
+   --ps-piece-scale 按目标视口所属媒体档手动钉住
+   （!important 压过 0×0 视口误触发的矮屏档），vw/vh 装饰尺寸换算为框内等价百分比/px。
+   纸片锚定/尺寸/层序/命中全部按真实 CSS 布局测量；命中检测因 elementFromPoint 在 0×0
+   视口失效，改用「绘制序等价实现」：同一堆叠上下文内按 z 降序取第一个 pointer-events:auto
+   且矩形包含落点的元素（本场景交互元素只有建筑按钮与 z9999 导航，语义完全等价）。
+   数据：逐字对照 src/data/scene/data.ts 定值（slot() 口径同源）。 */
+const slot = (left, top, scale, z) => ({
+  left, top, scale, z,
+  bottom: 'calc(' + (100 - top) + '% - ' + Math.round(400 * scale) + 'px * var(--ps-piece-scale, 1))',
+});
+const BGS = [slot('15%', 20, 0.9, 1), slot('75%', 30, 0.8, 1)];
+const TRIO = {
+  phaseName: '夏商周', theme: '#8A3324', prev: null, next: '秦汉',
+  buildings: [
+    { id: 'shang', name: '商', time: '约前1600–前1046', theme: '#6B7B6F', role: 'back', s: slot('45%', 25, 0.9, 10) },
+    { id: 'xia', name: '夏', time: '约前2070–前1600', theme: '#A67B5B', role: 'mid', s: slot('30%', 35, 0.85, 20) },
+    { id: 'zhou', name: '周', time: '前1046–前256', theme: '#8A3324', role: 'front', s: slot('60%', 45, 1.15, 30) },
+  ],
+  artifacts: [
+    { id: 'juer', name: '乳钉纹铜爵', s: slot('38%', 55, 0.45, 40) },
+    { id: 'wuding', name: '后母戊鼎', s: slot('52%', 35, 0.4, 40) },
+  ],
+};
+const DUO = {
+  phaseName: '秦汉', theme: '#6B3F3A', prev: '夏商周', next: '隋唐',
+  buildings: [
+    { id: 'qin', name: '秦', time: '前221–前207', theme: '#4A4A4A', role: 'back', s: slot('30%', 32, 1.0, 10) },
+    { id: 'han', name: '汉', time: '前202–220', theme: '#6B3F3A', role: 'front', s: slot('60%', 45, 1.15, 20) },
+  ],
+  artifacts: [
+    { id: 'bingmayong', name: '兵马俑', s: slot('38%', 55, 0.45, 40) },
+    { id: 'changxin', name: '长信宫灯', s: slot('52%', 32, 0.4, 40) },
+  ],
+};
+/* 占位样式与题注：逐字对照 data.ts BACKGROUND_PLACEHOLDER_STYLE / LABEL_STYLE */
+const BG_STYLE = 'background:linear-gradient(135deg, rgba(234,229,217,0.4), rgba(220,211,193,0.6));border:1px dashed rgba(51,48,43,0.15);justify-content:center';
+const BG_LABEL_STYLE = 'font-size:12px;letter-spacing:3px;text-indent:3px;color:rgba(51,48,43,0.4)';
+const BG_LABEL = '背景素材待入库';
+const LOGO = 'M10 14h28v6H10zM14 20v14M34 20v14M10 34h28M18 14v-4h12v4';
+
+const slotDiv = (s, type, inner, extra) =>
+  '<div class="ps-slot" style="left:' + s.left + ';bottom:' + s.bottom + ';width:300px;height:400px;z-index:' + s.z + ';--slot-scale:' + s.scale + '" data-type="' + type + '" data-z="' + s.z + '" ' + (extra || '') + '>' + inner + '</div>';
+
+function build(data, box) {
+  const override = document.getElementById('narrow-override');
+  /* 0×0 视口会误触发 max-height:480 档的标签隐藏——桌面档显式还原，窄屏档照抄媒体规则 */
+  const labelRules = box.hideLabels
+    ? '.ps-piece-time,.ps-piece-cta,.ps-hero-tag,.ps-art-name{display:none;}.ps-phase{font-size:12px;letter-spacing:4px;}'
+    : '.ps-piece-time,.ps-piece-cta,.ps-hero-tag,.ps-art-name{display:revert!important;}.ps-phase{font-size:14px!important;letter-spacing:6px!important;}';
+  override.textContent =
+    /* 保持 position:fixed（与真实 .ps 一致）：fixed + overflow:hidden 的装饰出血
+       不产生文档滚动；改成 absolute 会在 0×0 视口下把 body 撑开，属镜像口径失真 */
+    '.ps{position:fixed!important;inset:auto!important;left:0;top:0;width:' + box.w + 'px;height:' + box.h + 'px;--ps-piece-scale:' + box.scale + '!important;}' +
+    '.ps-desk{width:120%;height:80%;}' +
+    '.ps-mist--a{width:62%;height:auto;aspect-ratio:1;left:' + (-0.12 * box.w) + 'px;top:' + (-0.16 * box.w) + 'px;}' +
+    '.ps-mist--b{width:56%;height:auto;aspect-ratio:1;right:' + (-0.14 * box.w) + 'px;bottom:' + (-0.20 * box.w) + 'px;}' +
+    labelRules + 'body{background:#c9c4b8;}';
+  const pieces = data.buildings.map(b => ({ kind: 'building', z: b.s.z, b }))
+    .concat(data.artifacts.map(a => ({ kind: 'artifact', z: a.s.z, a })))
+    .sort((x, y) => x.z - y.z);
+  const bgHtml = BGS.map(s => slotDiv(s, 'background',
+    '<div class="ps-piece ps-piece--background" style="' + BG_STYLE + '"><span class="ps-piece-time" style="' + BG_LABEL_STYLE + '">' + BG_LABEL + '</span></div>',
+    'aria-hidden="true"')).join('');
+  const pieceHtml = pieces.map(p => p.kind === 'building'
+    ? slotDiv(p.b.s, 'building',
+        '<button type="button" class="ps-piece ps-piece--building" style="--piece-theme:' + p.b.theme + '" aria-label="进入' + p.b.name + '卷" data-era-id="' + p.b.id + '">' +
+        '<span class="ps-piece-logo" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path d="' + LOGO + '"/></svg></span>' +
+        '<span class="ps-piece-name">' + p.b.name + '</span>' +
+        '<span class="ps-piece-time">' + p.b.time + '</span>' +
+        '<span class="ps-piece-cta">点击入卷</span></button>',
+        'data-role="' + p.b.role + '"')
+    : slotDiv(p.a.s, 'artifact',
+        '<div class="ps-piece ps-piece--artifact" data-img="artifacts/' + p.a.id + '.png">' +
+        '<span class="ps-art-name">' + p.a.name + '</span><span class="ps-art-seal"></span></div>',
+        'aria-hidden="true"')).join('');
+  document.body.innerHTML =
+    '<div class="ps" style="--theme-color:' + data.theme + '" data-phase-name="' + data.phaseName + '" tabindex="0">' +
+    '<div class="ps-ambient" aria-hidden="true"><span class="ps-mist ps-mist--a"></span><span class="ps-mist ps-mist--b"></span><span class="ps-grain"></span></div>' +
+    '<div class="ps-desk" aria-hidden="true"></div>' +
+    '<div class="ps-stage"><div class="ps-layer">' + bgHtml + pieceHtml + '</div></div>' +
+    '<div class="ps-veil" aria-hidden="true"></div>' +
+    '<p class="ps-phase">' + data.phaseName + '</p>' +
+    (data.prev ? '<button type="button" class="ps-nav ps-nav--prev">上一阶段 · ' + data.prev + '</button>' : '') +
+    '<button type="button" class="ps-nav ps-nav--next">下一页 · ' + data.next + '</button>' +
+    '</div>';
+}
+
+/* ===== 断言：锚定 / 尺寸 / 层序 / 命中 / 占位样式 / 出界 / 溢出 ===== */
+function report(data, box) {
+  const checks = [];
+  const ok = (name, pass, detail) => checks.push({ name, pass: !!pass, detail });
+  const ps = document.querySelector('.ps');
+  const psr = ps.getBoundingClientRect();
+  const sr = document.querySelector('.ps-stage').getBoundingClientRect();
+  const layerCS = getComputedStyle(document.querySelector('.ps-layer'));
+  const pieceScale = parseFloat(getComputedStyle(ps).getPropertyValue('--ps-piece-scale'));
+  ok('piece-scale pinned ' + box.scale, Math.abs(pieceScale - box.scale) < 1e-6, 'computed=' + pieceScale);
+  ok('frame size', Math.abs(psr.width - box.w) < 1 && Math.abs(psr.height - box.h) < 1, psr.width + '×' + psr.height);
+  const slots = Array.from(document.querySelectorAll('.ps-slot')).map(el => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return {
+      el, type: el.dataset.type, z: parseInt(cs.zIndex, 10),
+      scale: parseFloat(cs.getPropertyValue('--slot-scale')),
+      left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height,
+      expLeftPct: parseFloat(el.style.left),
+      expTopPct: 100 - parseFloat(el.style.bottom.slice(5)),
+    };
+  });
+  /* 1. 视觉左上角恒落任务坐标（±1.5px） */
+  slots.forEach(s => {
+    const expL = sr.left + s.expLeftPct / 100 * sr.width;
+    const expT = psr.top + s.expTopPct / 100 * psr.height;
+    ok('anchor ' + s.type + '@' + s.expLeftPct + '/' + s.expTopPct,
+      Math.abs(s.left - expL) <= 1.5 && Math.abs(s.top - expT) <= 1.5,
+      'got(' + s.left.toFixed(1) + ',' + s.top.toFixed(1) + ') exp(' + expL.toFixed(1) + ',' + expT.toFixed(1) + ')');
+  });
+  /* 2. 尺寸 = 300×400 × scale × pieceScale（±1.5px） */
+  slots.forEach(s => {
+    const expW = 300 * s.scale * pieceScale, expH = 400 * s.scale * pieceScale;
+    ok('size ' + s.type + '@' + s.expLeftPct, Math.abs(s.w - expW) <= 1.5 && Math.abs(s.h - expH) <= 1.5,
+      'got ' + s.w.toFixed(1) + '×' + s.h.toFixed(1) + ' exp ' + expW.toFixed(1) + '×' + expH.toFixed(1));
+  });
+  /* 3. 阶段层不产生独立堆叠上下文（与真实 framer 层终态一致：无 transform/opacity/z） */
+  ok('layer flat context', layerCS.transform === 'none' && layerCS.zIndex === 'auto' && layerCS.opacity === '1' && layerCS.filter === 'none',
+    'transform=' + layerCS.transform + ' z=' + layerCS.zIndex + ' opacity=' + layerCS.opacity);
+  /* 4. 重叠对层序：文物(40)不被任何更高 z 覆盖、背景(1)不压任何更低 z、同类同 z 不得相撞 */
+  const overlaps = [];
+  let zViolation = false;
+  for (let i = 0; i < slots.length; i++) for (let j = i + 1; j < slots.length; j++) {
+    const a = slots[i], b = slots[j];
+    const ix = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (ix > 1 && iy > 1) {
+      overlaps.push(a.type + '(' + a.z + ')×' + b.type + '(' + b.z + ')');
+      if (a.z !== b.z) {
+        const hi = a.z > b.z ? a : b, lo = a.z > b.z ? b : a;
+        if (lo.type === 'artifact') { ok('artifact covered ' + i + '/' + j, false, 'artifact z' + lo.z + ' under ' + hi.type + ' z' + hi.z); zViolation = true; }
+        if (hi.type === 'background') { ok('background on top ' + i + '/' + j, false, 'background z' + hi.z + ' over ' + lo.type + ' z' + lo.z); zViolation = true; }
+      } else if (a.type !== 'building') {
+        ok('equal-z collision ' + a.type + ' ' + i + '/' + j, false, 'both z' + a.z + ' overlap ' + ix.toFixed(0) + '×' + iy.toFixed(0)); zViolation = true;
+      }
+    }
+  }
+  ok('overlap z-dominance (' + overlaps.length + ' pairs)', !zViolation, overlaps.join(' | ') || 'none');
+  /* 5. 命中检测（绘制序等价实现）：交互元素 = 建筑按钮(pointer-events:auto) + 导航(z9999) */
+  const interactives = slots.filter(s => s.type === 'building').map(s => ({
+    label: s.el.querySelector('button').dataset.eraId, z: s.z, rect: s, slot: s,
+  })).concat(Array.from(document.querySelectorAll('.ps-nav')).map(el => {
+    const r = el.getBoundingClientRect();
+    return { label: 'nav:' + (el.classList.contains('ps-nav--prev') ? 'prev' : 'next'), z: 9999, rect: r, slot: null };
+  }));
+  const hitAt = (x, y) => interactives
+    .filter(c => x >= c.rect.left && x <= c.rect.right && y >= c.rect.top && y <= c.rect.bottom)
+    .sort((a, b) => b.z - a.z)[0] || null;
+  slots.filter(s => s.type === 'building').forEach(s => {
+    const id = s.el.querySelector('button').dataset.eraId;
+    const hit = hitAt((s.left + s.right) / 2, (s.top + s.bottom) / 2);
+    ok('click building ' + id, !!hit && hit.label === id, hit ? hit.label : 'null');
+    /* 题签（名字）所在下半部中心也可命中 */
+    const nameEl = s.el.querySelector('.ps-piece-name').getBoundingClientRect();
+    const hit2 = hitAt((nameEl.left + nameEl.right) / 2, (nameEl.top + nameEl.bottom) / 2);
+    ok('click name ' + id, !!hit2 && hit2.label === id, hit2 ? hit2.label : 'null');
+  });
+  /* 6. 背景框永不拦截命中 + 占位样式（渐变非纯色、dashed 细边）+ 题注显隐 */
+  slots.filter(s => s.type === 'background').forEach((s, i) => {
+    const hit = hitAt((s.left + s.right) / 2, (s.top + s.bottom) / 2);
+    ok('bg' + i + ' never intercepts', !hit || hit.slot === null || hit.slot.type === 'building', hit ? hit.label : 'pass-through');
+    const frame = s.el.querySelector('.ps-piece--background');
+    const cs = getComputedStyle(frame);
+    ok('bg' + i + ' placeholder style', cs.borderStyle === 'dashed' && parseFloat(cs.borderWidth) > 0 && cs.backgroundImage.indexOf('linear-gradient') === 0 && cs.backgroundImage.indexOf('rgba(234, 229, 217') > -1,
+      cs.borderWidth + ' ' + cs.borderStyle + ' / ' + cs.backgroundImage.slice(0, 60));
+    const label = frame.querySelector('.ps-piece-time');
+    const shown = getComputedStyle(label).display !== 'none';
+    ok('bg' + i + ' label ' + (box.hideLabels ? 'hidden(narrow)' : 'shown'), box.hideLabels ? !shown : shown, 'display=' + getComputedStyle(label).display + ' text=' + label.textContent);
+  });
+  /* 7. 数据规范：文物 scale 0.4–0.5 且 z∈{35,40}；背景 scale 0.8–1.0 且 z≤1 */
+  slots.filter(s => s.type === 'artifact').forEach(s =>
+    ok('artifact spec z' + s.z + ' scale' + s.scale, s.scale >= 0.4 && s.scale <= 0.5 && (s.z === 35 || s.z === 40), ''));
+  slots.filter(s => s.type === 'background').forEach(s =>
+    ok('background spec z' + s.z + ' scale' + s.scale, s.scale >= 0.8 && s.scale <= 1.0 && s.z <= 1, ''));
+  /* 8. 全部纸片在画框内（±1px） */
+  slots.forEach(s => ok('in-bounds ' + s.type + '@' + s.expLeftPct,
+    s.left >= psr.left - 1 && s.top >= psr.top - 1 && s.right <= psr.right + 1 && s.bottom <= psr.bottom + 1,
+    'rect(' + s.left.toFixed(0) + ',' + s.top.toFixed(0) + ',' + s.right.toFixed(0) + ',' + s.bottom.toFixed(0) + ') frame(' + psr.width.toFixed(0) + '×' + psr.height.toFixed(0) + ')'));
+  /* 9. 包含关系：真实 .ps 为 fixed + overflow:hidden，子树出血（底盘/墨雾）被裁切、
+     不产生文档滚动。隐藏面板的 documentElement.scrollWidth 报的是面板渲染面
+     （如 718×381），与内容无关，故以结构断言代替文档尺寸比对 */
+  const de = document.documentElement;
+  const psCS = getComputedStyle(ps);
+  ok('fixed+hidden containment', psCS.position === 'fixed' && psCS.overflow === 'hidden',
+    'position=' + psCS.position + ' overflow=' + psCS.overflow + ' (panel surface ' + de.scrollWidth + '×' + de.scrollHeight + ')');
+  return {
+    pass: data.phaseName + ' @' + box.w + '×' + box.h + ' scale' + box.scale,
+    pieceScale,
+    total: checks.length, failed: checks.filter(c => !c.pass).length,
+    checks,
+  };
+}
+
+window.__pass = (mode, box) => {
+  const data = mode === 'duo' ? DUO : TRIO;
+  build(data, box);
+  return report(data, box);
+};
+window.__BOXES = {
+  desktop1440: { w: 1440, h: 900, scale: 1, hideLabels: false },
+  desktop1920: { w: 1920, h: 1080, scale: 1, hideLabels: false },
+  laptop1280: { w: 1280, h: 720, scale: 0.85, hideLabels: false },
+  tablet768: { w: 768, h: 1024, scale: 0.62, hideLabels: false },
+  phone390: { w: 390, h: 844, scale: 0.38, hideLabels: true },
+  landscape844: { w: 844, h: 390, scale: 0.34, hideLabels: true },
+};
+window.__report = window.__pass('trio', window.__BOXES.desktop1440);
+</script>
+</body>
+</html>

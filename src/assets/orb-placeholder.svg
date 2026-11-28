@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="圆盘占位底图：青铜云雷纹与爵形剪影（待替换为文物实拍）">
+  <defs>
+    <radialGradient id="patina" cx="36%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#DCD5C3"/>
+      <stop offset="0.52" stop-color="#C2B9A2"/>
+      <stop offset="1" stop-color="#8A8169"/>
+    </radialGradient>
+    <pattern id="leiwen" width="72" height="72" patternUnits="userSpaceOnUse">
+      <path d="M8 8h56v56H8V26h38v18H26" fill="none" stroke="#6B6350" stroke-width="2.5" stroke-linecap="square"/>
+    </pattern>
+    <radialGradient id="shade" cx="50%" cy="50%" r="50%">
+      <stop offset="0.6" stop-color="#2A2620" stop-opacity="0"/>
+      <stop offset="1" stop-color="#2A2620" stop-opacity="0.32"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="800" fill="url(#patina)"/>
+  <rect width="800" height="800" fill="url(#leiwen)" opacity="0.15"/>
+
+  <g fill="none" stroke="#A89F91">
+    <circle cx="400" cy="400" r="322" stroke-width="1.5" stroke-opacity="0.6"/>
+    <circle cx="400" cy="400" r="288" stroke-width="5" stroke-opacity="0.22"/>
+    <circle cx="400" cy="400" r="152" stroke-width="1.5" stroke-opacity="0.42"/>
+  </g>
+
+  <rect width="800" height="800" fill="url(#shade)"/>
+
+  <!-- 爵形剪影：口沿 / 流 / 尾 / 腹 / 二柱 / 三足 / 鋬 -->
+  <g transform="translate(400 400)" fill="none" stroke="#33302B" stroke-opacity="0.5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-96-28h192"/>
+    <path d="M-96-28c-12 0-20-6-26-18"/>
+    <path d="M96-28c10-2 18-10 22-22"/>
+    <path d="M-74-28c6 42 34 62 74 62s68-20 74-62"/>
+    <path d="M-36-28v-32M36-28v-32"/>
+    <circle cx="-36" cy="-68" r="9"/>
+    <circle cx="36" cy="-68" r="9"/>
+    <path d="M-42 30l-16 58M42 30l16 58M0 34v60"/>
+    <path d="M98 2c24 4 32 16 26 30-4 12-16 16-28 12"/>
+  </g>
+</svg>
